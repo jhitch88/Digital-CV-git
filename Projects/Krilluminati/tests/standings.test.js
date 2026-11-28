@@ -433,7 +433,7 @@ test("November 25 Chris note appears only while his score is pending", () => {
 
 test("Krillsgiving shows the Thanksgiving daily winner and both squid parties", () => {
   const ledger = fs.readFileSync(path.join(projectDir, "scores.js"), "utf8");
-  const { nodes, context } = renderPage(ledger, { today: "2026-11-26T12:00:00" });
+  const { nodes, context } = renderPage(`${ledger}\nscores.splice(0, scores.length, ...scores.filter(({ date }) => date <= "2026-11-26"));`, { today: "2026-11-26T12:00:00" });
   const entries = JSON.parse(vm.runInContext('JSON.stringify(getDayScores("2026-11-26"))', context));
   assert.deepEqual(entries.map(({ player, points, event }) => [player, points, event || null]), [
     ["Steven", 415, "squid"], ["Kasra", 360, "squid"], ["Jimmy", 250, null],
