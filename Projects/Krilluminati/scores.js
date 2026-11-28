@@ -151,5 +151,5 @@ const scores = [
   { date: "2026-11-28", player: "Brady", points: 355 },
   { date: "2026-11-28", player: "Jimmy", points: 385 },
   { date: "2026-11-28", player: "Steven", points: 355 },
-  { date: "2026-11-28", player: "Kasra", points: 0, pending: true }
+  { date: "2026-11-28", player: "Kasra", points: 385 }
 ];
