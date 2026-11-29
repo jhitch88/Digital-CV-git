@@ -538,6 +538,41 @@ function changeSelect(nodes, selector, value) {
   node.listeners.change({ target: node });
 }
 
+test("December has four players while November retains Chris and all archived scores", () => {
+  const ledger = fs.readFileSync(path.join(projectDir, "scores.js"), "utf8");
+  const december = Array.from({ length: 7 }, (_, index) =>
+    ["Steven", "Jimmy", "Kasra", "Brady"].map((player, rank) => ({
+      date: `2026-12-${String(index + 7).padStart(2, "0")}`, player, points: 400 - rank * 20
+    }))).flat();
+  const { nodes, context } = renderPage(`${ledger}\nscores.push(...${JSON.stringify(december)});`, { today: "2026-12-13T12:00:00" });
+  assert.doesNotMatch(nodes.get("#standings-body").innerHTML, />Chris/);
+  assert.doesNotMatch(nodes.get("#chart-legend").innerHTML, /Chris/);
+  assert.doesNotMatch(nodes.get("#rank-chart").innerHTML, /5TH/);
+  assert.match(nodes.get("#weekly-detail").innerHTML, /Week wrapped|7 of 7 rounds complete/);
+  assert.equal(vm.runInContext('getStandings().length', context), 4);
+  changeSelect(nodes, "#season-select", "2026-11");
+  assert.match(nodes.get("#standings-body").innerHTML, />Chris/);
+  assert.match(nodes.get("#chart-legend").innerHTML, /Chris/);
+  assert.match(nodes.get("#season-select").innerHTML, /November 2026 \(archive\)/);
+  assert.equal(vm.runInContext('getStandings().find(({ name }) => name === "Chris").daysPlayed', context), 26);
+  assert.equal(vm.runInContext('getDayScores("2026-11-29").length', context), 4);
+  changeSelect(nodes, "#season-select", "2026-12");
+  vm.runInContext('scores.find(entry => entry.date === "2026-12-13" && entry.player === "Brady").points = 0; scores.find(entry => entry.date === "2026-12-13" && entry.player === "Brady").pending = true; render()', context);
+  assert.match(nodes.get("#round-detail").innerHTML, /3 of 4 submitted/);
+  assert.doesNotMatch(nodes.get("#weekly-detail").innerHTML, /Week wrapped/);
+});
+
+test("November 29 scores are confirmed, with Jimmy's squid party and Chris still ranked", () => {
+  const ledger = fs.readFileSync(path.join(projectDir, "scores.js"), "utf8");
+  const { nodes, context } = renderPage(ledger, { today: "2026-11-29T12:00:00" });
+  const entries = JSON.parse(vm.runInContext('JSON.stringify(getDayScores("2026-11-29"))', context));
+  assert.deepEqual(entries.map(({ player, points, event }) => [player, points, event || null]), [
+    ["Jimmy", 360, "squid"], ["Kasra", 320, null], ["Steven", 270, null], ["Brady", 250, null]
+  ]);
+  assert.match(nodes.get("#standings-body").innerHTML, />Chris/);
+  assert.match(nodes.get("#celebration-announcements").children[0].children[1].textContent, /Jimmy · Nov 29/);
+});
+
 test("daily chart caps each range at seven finalized rounds and keeps all recaps", () => {
   const ledger = fs.readFileSync(path.join(projectDir, "scores.js"), "utf8");
   const { nodes } = renderPage(`${ledger}
@@ -772,7 +807,7 @@ test("month-edge reports stay partial and archive navigation never celebrates ol
   const entries = weeklyLedger().map((entry) => ({
     ...entry, date: entry.date === "2026-11-09" ? "2026-11-30"
       : `2026-12-${String(Number(entry.date.slice(-2)) - 9).padStart(2, "0")}`
-  }));
+  })).filter(({ date, player }) => date < "2026-12-01" || player !== "Chris");
   const { nodes } = renderPage(`const scores = ${JSON.stringify([...weeklyLedger(), ...entries])};`);
   assert.equal(nodes.get("#week-select").value, "2026-11-30");
   assert.match(nodes.get("#weekly-detail").innerHTML, /Partial week — month boundary/);

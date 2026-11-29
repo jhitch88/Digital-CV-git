@@ -7,10 +7,11 @@
 // Use points: 0, pending: true for missing submissions; the whole round stays provisional.
 // Replace pending scores and remove pending when submitted. At close, remove pending to confirm a zero.
 // Keep older entries: months become browsable seasons automatically, with totals reset per month.
+// Chris remains in November and older archives; December onward uses the four-player roster.
 // Season standings rank by total points but display averages over each player's finalized scores, rounded to 5.
 // Weekly chart ranks use Monday-Sunday point totals within the selected month; daily scores stay intact.
 // The weekly tide report is available only on Sundays.
-// Weekly reports wrap only with seven dates and confirmed scores for all five players.
+// Weekly reports wrap only with seven dates and confirmed scores for that month's roster.
 // Month-edge weeks stay partial. The latest wrapped week celebrates once per page load, not on archive visits.
 // Weekly announcer copy follows the lead, ties and season movement; detailed stats live in the collapsed scorecard.
 const scores = [
@@ -151,5 +152,9 @@ const scores = [
   { date: "2026-11-28", player: "Brady", points: 355 },
   { date: "2026-11-28", player: "Jimmy", points: 385 },
   { date: "2026-11-28", player: "Steven", points: 355 },
-  { date: "2026-11-28", player: "Kasra", points: 385 }
+  { date: "2026-11-28", player: "Kasra", points: 385 },
+  { date: "2026-11-29", player: "Brady", points: 250 },
+  { date: "2026-11-29", player: "Jimmy", points: 360, event: "squid" },
+  { date: "2026-11-29", player: "Steven", points: 270 },
+  { date: "2026-11-29", player: "Kasra", points: 320 }
 ];

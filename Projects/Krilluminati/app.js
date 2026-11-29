@@ -2,7 +2,7 @@ const PLAYERS = [
   { name: "Steven", color: "#e96945", tint: "#f8e2d9" },
   { name: "Jimmy", color: "#648b66", tint: "#e3eee2" },
   { name: "Kasra", color: "#d0a539", tint: "#f7efcf" },
-  { name: "Chris", color: "#6685a1", tint: "#e2ebf1" },
+  { name: "Chris", color: "#6685a1", tint: "#e2ebf1", lastMonth: "2026-11" },
   { name: "Brady", color: "#9b79a5", tint: "#eee5f0" }
 ];
 
@@ -12,6 +12,7 @@ const ROUND_NOTES = {
 
 const elements = {
   championName: document.querySelector("#champion-name"),
+  introDescription: document.querySelector("#intro-description"),
   championTotal: document.querySelector("#champion-total"),
   championSeasonTotal: document.querySelector("#champion-season-total"),
   championLead: document.querySelector("#champion-lead"),
@@ -148,7 +149,7 @@ function isValidEntry(entry) {
   return parsedDate.getUTCFullYear() === year
     && parsedDate.getUTCMonth() === month - 1
     && parsedDate.getUTCDate() === day
-    && PLAYERS.some(({ name }) => name === entry.player)
+    && getSeasonPlayers(entry.date.slice(0, 7)).some(({ name }) => name === entry.player)
     && Number.isInteger(entry.points)
     && entry.points >= 0
     && (entry.pending === undefined || typeof entry.pending === "boolean")
@@ -159,6 +160,10 @@ function isValidEntry(entry) {
 
 function playerInfo(name) {
   return PLAYERS.find((player) => player.name === name);
+}
+
+function getSeasonPlayers(month = selectedMonth) {
+  return PLAYERS.filter(({ lastMonth }) => !lastMonth || !month || month <= lastMonth);
 }
 
 function formatNumber(number) {
@@ -247,8 +252,8 @@ function rankFor(scoresForDay, index) {
   return index + 1;
 }
 
-function getStandings(days = getDays()) {
-  const totals = new Map(PLAYERS.map(({ name }) => [name, { name, total: 0, wins: 0, daysPlayed: 0 }]));
+function getStandings(days = getSeasonDays()) {
+  const totals = new Map(getSeasonPlayers().map(({ name }) => [name, { name, total: 0, wins: 0, daysPlayed: 0 }]));
   for (const date of getFinalDays(days)) {
     const dayScores = getDayScores(date);
     if (dayScores.length) {
@@ -276,8 +281,9 @@ function getWeekReview(period, seasonDays) {
   const latestDate = seasonDays[seasonDays.length - 1];
   const confirmedDays = expectedDays.filter((date) => {
     const entries = getDayScores(date);
-    return entries.length === PLAYERS.length && !isProvisional(date)
-      && PLAYERS.every(({ name }) => entries.some(({ player }) => player === name));
+    const players = getSeasonPlayers(date.slice(0, 7));
+    return entries.length === players.length && !isProvisional(date)
+      && players.every(({ name }) => entries.some(({ player }) => player === name));
   });
   const missingDays = expectedDays.filter((date) => date <= latestDate && !period.days.includes(date));
   const pendingDays = period.days.filter(isProvisional);
@@ -535,11 +541,12 @@ function renderChart(days) {
   const plotWidth = width - margin.left - margin.right;
   const plotHeight = height - margin.top - margin.bottom;
   const x = (index) => margin.left + (periods.length < 2 ? plotWidth / 2 : (index * plotWidth) / (periods.length - 1));
-  const y = (rank) => margin.top + ((rank - 1) * plotHeight) / 4;
+  const playerCount = getSeasonPlayers().length;
+  const y = (rank) => margin.top + ((rank - 1) * plotHeight) / (playerCount - 1);
   const daysScores = periods.map(({ scores }) => scores);
-  let svg = `<title id="chart-title">${chartView === "weekly" ? "Weekly" : "Daily"} player rankings</title><desc id="chart-desc">${elements.chartDescription.textContent} Ties share a place. Fifth place is at the bottom.</desc>`;
+  let svg = `<title id="chart-title">${chartView === "weekly" ? "Weekly" : "Daily"} player rankings</title><desc id="chart-desc">${elements.chartDescription.textContent} Ties share a place. ${playerCount === 5 ? "Fifth" : "Fourth"} place is at the bottom.</desc>`;
   if (!periods.length) svg += `<text class="chart-x-label" x="${width / 2}" y="${height / 2}">No finalized rounds yet</text>`;
-  for (let rank = 1; rank <= 5; rank += 1) {
+  for (let rank = 1; rank <= playerCount; rank += 1) {
     svg += `<line class="chart-grid" x1="${margin.left}" y1="${y(rank)}" x2="${width - margin.right}" y2="${y(rank)}"></line>`;
     svg += `<text class="chart-y-label" x="0" y="${y(rank) + 3}">${rank}${rank === 1 ? "ST" : rank === 2 ? "ND" : rank === 3 ? "RD" : "TH"}</text>`;
   }
@@ -547,7 +554,7 @@ function renderChart(days) {
     svg += `<text class="chart-x-label" x="${x(index)}" y="${height - 5}">${period.label}</text>`;
   });
 
-  for (const player of PLAYERS) {
+  for (const player of getSeasonPlayers()) {
     const points = [];
     for (const [dayIndex, dayScores] of daysScores.entries()) {
       const playerIndex = dayScores.findIndex(({ player: name }) => name === player.name);
@@ -561,7 +568,7 @@ function renderChart(days) {
   }
   elements.chart.setAttribute("viewBox", `0 0 ${width} ${height}`);
   elements.chart.innerHTML = svg;
-  elements.legend.innerHTML = PLAYERS.map((player) => `
+  elements.legend.innerHTML = getSeasonPlayers().map((player) => `
     <button class="legend-button" type="button" data-player="${player.name}" aria-pressed="${visiblePlayers.has(player.name)}">
       <span class="legend-swatch" style="background:${player.color}"></span>${player.name}
     </button>`).join("");
@@ -612,7 +619,7 @@ function renderRoundDetail(date) {
   elements.roundDetail.innerHTML = `
     <div class="round-summary">
       <span class="round-date-mark">${dateParts[2]}</span>
-      <div><strong>${formatDate(date, { weekday: "long", month: "long", day: "numeric" })}</strong><small>${provisional ? `Provisional: ${submittedCount} of ${PLAYERS.length} submitted. Not counted in standings, wins or the chart yet.` : dayScores.length ? `${dayScores.length} ${dayScores.length === 1 ? "score" : "scores"} on the board` : "No scores logged for this day yet"}</small></div>
+      <div><strong>${formatDate(date, { weekday: "long", month: "long", day: "numeric" })}</strong><small>${provisional ? `Provisional: ${submittedCount} of ${getSeasonPlayers(date.slice(0, 7)).length} submitted. Not counted in standings, wins or the chart yet.` : dayScores.length ? `${dayScores.length} ${dayScores.length === 1 ? "score" : "scores"} on the board` : "No scores logged for this day yet"}</small></div>
       ${events.map((entry) => `<span class="round-event ${eventType(entry.event)}">${eventLabel(entry)} · ${entry.player}</span>`).join("")}
     </div>
     <div class="round-results">${dayScores.map((entry, index) => `
@@ -634,9 +641,10 @@ function render() {
   elements.seasonSelect.value = selectedMonth;
   elements.seasonSelect.disabled = !months.length;
   const archived = months.length > 0 && selectedMonth !== months[0];
+  elements.introDescription.textContent = `${getSeasonPlayers().length === 5 ? "Five" : "Four"} friends. One daily puzzle. Bragging rights with a side of shrimp.`;
   elements.seasonStampLabel.textContent = archived ? "ARCHIVED SEASON" : "CURRENT SEASON";
   elements.crownLabel.textContent = archived ? "THIS MONTH'S CROWN" : "CURRENTLY WEARING THE CROWN";
-  elements.seasonDescription.textContent = `${archived ? "Viewing an archived month. " : ""}Each month is a fresh season. Previous months stay available here.`;
+  elements.seasonDescription.textContent = `${archived ? "Viewing an archived month. " : ""}Each month is a fresh season. Choose a previous month here for archived standings and daily scores.`;
   renderKrillsgiving();
   const days = getSeasonDays();
   const finalDays = getFinalDays(days);
