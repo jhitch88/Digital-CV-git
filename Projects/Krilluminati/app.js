@@ -32,6 +32,8 @@ const elements = {
   brandKrilgrim: document.querySelector("#brand-krilgrim"),
   krillsgiving: document.querySelector("#krillsgiving"),
   krillsgivingWinner: document.querySelector("#krillsgiving-winner"),
+  arcadePlaque: document.querySelector("#arcade-plaque"),
+  arcadeScore: document.querySelector("#arcade-score"),
   crownLabel: document.querySelector("#crown-label"),
   chartView: document.querySelector("#chart-view"),
   chartRange: document.querySelector("#chart-range"),
@@ -603,6 +605,16 @@ function renderKrillsgiving() {
   elements.krillsgivingWinner.textContent = `Head${winners.length > 1 ? "s" : ""} of the Table: ${new Intl.ListFormat("en-US").format(winners)} · ${formatNumber(dayScores[0].points)} pts`;
 }
 
+function renderArcadePlaque() {
+  const date = "2026-11-30";
+  const record = getDayScores(date).find(({ player }) => player === "Brady");
+  const finalDays = new Set(getFinalDays(getDays().filter((day) => day <= date)));
+  const eligible = scores.filter((entry) => finalDays.has(entry.date));
+  elements.arcadePlaque.hidden = !record || !finalDays.has(date)
+    || eligible.some(({ points }) => points > record.points);
+  if (!elements.arcadePlaque.hidden) elements.arcadeScore.textContent = `${formatNumber(record.points)} PTS`;
+}
+
 function renderRoundDetail(date) {
   const dayScores = getDayScores(date);
   if (!date) {
@@ -646,6 +658,7 @@ function render() {
   elements.crownLabel.textContent = archived ? "THIS MONTH'S CROWN" : "CURRENTLY WEARING THE CROWN";
   elements.seasonDescription.textContent = `${archived ? "Viewing an archived month. " : ""}Each month is a fresh season. Choose a previous month here for archived standings and daily scores.`;
   renderKrillsgiving();
+  renderArcadePlaque();
   const days = getSeasonDays();
   const finalDays = getFinalDays(days);
   const standings = getStandings(days);

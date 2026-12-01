@@ -565,12 +565,42 @@ test("December has four players while November retains Chris and all archived sc
 test("November 29 scores are confirmed, with Jimmy's squid party and Chris still ranked", () => {
   const ledger = fs.readFileSync(path.join(projectDir, "scores.js"), "utf8");
   const { nodes, context } = renderPage(ledger, { today: "2026-11-29T12:00:00" });
+  vm.runInContext('selectedDate = "2026-11-29"; renderRounds(getSeasonDays())', context);
   const entries = JSON.parse(vm.runInContext('JSON.stringify(getDayScores("2026-11-29"))', context));
   assert.deepEqual(entries.map(({ player, points, event }) => [player, points, event || null]), [
     ["Jimmy", 360, "squid"], ["Kasra", 320, null], ["Steven", 270, null], ["Brady", 250, null]
   ]);
   assert.match(nodes.get("#standings-body").innerHTML, />Chris/);
   assert.match(nodes.get("#celebration-announcements").children[0].children[1].textContent, /Jimmy · Nov 29/);
+});
+
+test("November 30 honors Brady's recorded high and Jimmy's six-squid party", () => {
+  const ledger = fs.readFileSync(path.join(projectDir, "scores.js"), "utf8");
+  const { nodes, context } = renderPage(ledger, { today: "2026-11-30T12:00:00" });
+  const entries = JSON.parse(vm.runInContext('JSON.stringify(getDayScores("2026-11-30"))', context));
+  assert.deepEqual(entries.map(({ player, points, event, squidCount }) => [player, points, event || null, squidCount || null]), [
+    ["Brady", 495, null, null], ["Jimmy", 390, "squid", 6], ["Kasra", 385, null, null], ["Steven", 330, null, null]
+  ]);
+  assert.equal(nodes.get("#arcade-plaque").hidden, false);
+  assert.equal(nodes.get("#arcade-score").textContent, "495 PTS");
+  assert.match(nodes.get("#celebration-announcements").children[0].children[2].textContent, /Jimmy: 6 of 7 squids/);
+  assert.equal(nodes.get("#celebration-particles").children.filter(({ className }) => className === "celebration-particle squid").length, 42);
+  assert.equal(nodes.get("#celebration-particles").children.filter(({ className }) => className === "squid-spotlights").length, 0);
+});
+
+test("arcade plaque excludes provisional records and remains a historical record if later surpassed", () => {
+  const ledger = `const scores = [
+    { date: "2026-11-30", player: "Brady", points: 495 },
+    { date: "2026-11-30", player: "Jimmy", points: 0, pending: true },
+    { date: "2026-12-01", player: "Steven", points: 500 }
+  ];`;
+  const { nodes, context } = renderPage(ledger);
+  assert.equal(nodes.get("#arcade-plaque").hidden, true);
+  vm.runInContext('delete scores[1].pending; render()', context);
+  assert.equal(nodes.get("#arcade-plaque").hidden, false);
+  assert.equal(nodes.get("#arcade-score").textContent, "495 PTS");
+  vm.runInContext('scores.push({ date: "2026-11-29", player: "Kasra", points: 500 }); render()', context);
+  assert.equal(nodes.get("#arcade-plaque").hidden, true);
 });
 
 test("daily chart caps each range at seven finalized rounds and keeps all recaps", () => {
