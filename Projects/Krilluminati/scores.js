@@ -9,10 +9,11 @@
 // Keep older entries: months become browsable seasons automatically, with totals reset per month.
 // Chris remains in November and older archives; December onward uses the four-player roster.
 // Season standings rank by total points but display averages over each player's finalized scores, rounded to 5.
-// Weekly chart ranks use Monday-Sunday point totals within the selected month; daily scores stay intact.
+// Weekly chart ranks track cumulative Monday-Sunday points by day; daily scores stay intact.
 // The weekly tide report is available only on Sundays.
 // Weekly reports wrap only with seven dates and confirmed scores for that month's roster.
 // Month-edge weeks stay partial. The latest wrapped week celebrates once per page load, not on archive visits.
+// Archive recaps combine month-edge dates with the adjacent full week; weekly reports keep calendar weeks.
 // Weekly announcer copy follows the lead, ties and season movement; detailed stats live in the collapsed scorecard.
 const scores = [
   { date: "2026-11-01", player: "Kasra", points: 130 },
@@ -160,5 +161,10 @@ const scores = [
   { date: "2026-11-30", player: "Brady", points: 495 },
   { date: "2026-11-30", player: "Steven", points: 330 },
   { date: "2026-11-30", player: "Kasra", points: 385 },
-  { date: "2026-11-30", player: "Jimmy", points: 390, event: "squid", squidCount: 6 }
+  { date: "2026-11-30", player: "Jimmy", points: 390, event: "squid", squidCount: 6 },
+  { date: "2026-11-30", player: "Chris", points: 440 },
+  { date: "2026-12-01", player: "Jimmy", points: 270 },
+  { date: "2026-12-01", player: "Steven", points: 355 },
+  { date: "2026-12-01", player: "Brady", points: 190 },
+  { date: "2026-12-01", player: "Kasra", points: 465 }
 ];

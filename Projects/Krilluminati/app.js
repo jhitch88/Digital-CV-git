@@ -36,6 +36,8 @@ const elements = {
   arcadeScore: document.querySelector("#arcade-score"),
   crownLabel: document.querySelector("#crown-label"),
   chartView: document.querySelector("#chart-view"),
+  chartWeekLabel: document.querySelector("#chart-week-label"),
+  chartWeek: document.querySelector("#chart-week"),
   chartRange: document.querySelector("#chart-range"),
   chartRangeLabel: document.querySelector("#chart-range-label"),
   chartDescription: document.querySelector("#chart-description"),
@@ -51,7 +53,11 @@ let selectedDate = "";
 let selectedMonth = "";
 let chartView = "daily";
 let chartRange = 0;
+let selectedChartWeek = "";
 let selectedWeek = "";
+let selectedSeasonIsArchive = false;
+let selectedArchiveWeek = "";
+let archiveRoundDetailVisible = false;
 const celebratedWeeks = new Set();
 let weeklyCelebrationTimeout;
 let visiblePlayers = new Set(PLAYERS.map(({ name }) => name));
@@ -233,6 +239,53 @@ function getWeeklyPeriods(days) {
   }));
 }
 
+function getArchivePeriods(days) {
+  if (!days.length) return [];
+  const weeks = [];
+  for (let date = `${selectedMonth}-01`; date.slice(0, 7) === selectedMonth; date = shiftDate(date, 1)) {
+    const weekStart = getWeekStart(date);
+    if (!weeks.length || weeks[weeks.length - 1].weekStart !== weekStart) {
+      weeks.push({ weekStart, expectedDays: [] });
+    }
+    weeks[weeks.length - 1].expectedDays.push(date);
+  }
+  if (weeks[0].expectedDays.length < 7) {
+    weeks[1].expectedDays.unshift(...weeks[0].expectedDays);
+    weeks[1].includesMonthEdge = true;
+    weeks.shift();
+  }
+  const last = weeks.length - 1;
+  if (weeks[last].expectedDays.length < 7) {
+    weeks[last - 1].expectedDays.push(...weeks[last].expectedDays);
+    weeks[last - 1].includesMonthEdge = true;
+    weeks.pop();
+  }
+  return weeks.map(({ expectedDays, includesMonthEdge }) => ({
+    start: expectedDays[0],
+    expectedDays,
+    includesMonthEdge,
+    days: days.filter((date) => expectedDays.includes(date))
+  })).filter((period) => period.days.length);
+}
+
+function getWeeklyProgressPeriods(days) {
+  const weekDays = new Map();
+  return getFinalDays(days).map((date) => {
+    const weekStart = getWeekStart(date);
+    const daysSoFar = weekDays.get(weekStart) || [];
+    daysSoFar.push(date);
+    weekDays.set(weekStart, daysSoFar);
+    return {
+      days: daysSoFar.slice(),
+      date,
+      label: formatDate(date),
+      weekStart,
+      scores: getStandings(daysSoFar).filter(({ daysPlayed }) => daysPlayed)
+        .map(({ name, total }) => ({ player: name, points: total }))
+    };
+  });
+}
+
 function getDayScores(date) {
   return scores
     .filter((entry) => entry.date === date)
@@ -277,16 +330,20 @@ function standingRank(standings, index) {
     : index + 1;
 }
 
-function getWeekReview(period, seasonDays) {
-  const expectedDays = Array.from({ length: 7 }, (_, index) => shiftDate(period.start, index))
-    .filter((date) => date.slice(0, 7) === selectedMonth);
-  const latestDate = seasonDays[seasonDays.length - 1];
-  const confirmedDays = expectedDays.filter((date) => {
+function getConfirmedDays(expectedDays) {
+  return expectedDays.filter((date) => {
     const entries = getDayScores(date);
     const players = getSeasonPlayers(date.slice(0, 7));
     return entries.length === players.length && !isProvisional(date)
       && players.every(({ name }) => entries.some(({ player }) => player === name));
   });
+}
+
+function getWeekReview(period, seasonDays) {
+  const expectedDays = Array.from({ length: 7 }, (_, index) => shiftDate(period.start, index))
+    .filter((date) => date.slice(0, 7) === selectedMonth);
+  const latestDate = seasonDays[seasonDays.length - 1];
+  const confirmedDays = getConfirmedDays(expectedDays);
   const missingDays = expectedDays.filter((date) => date <= latestDate && !period.days.includes(date));
   const pendingDays = period.days.filter(isProvisional);
   const incompleteDays = period.days.filter((date) =>
@@ -396,11 +453,26 @@ function renderWeeklyReport(days) {
   const squidCount = events.filter(({ event }) => event === "squid").length;
   const krillionCount = events.filter(({ event }) => event === "krillion").length;
   const announcement = getWeekAnnouncement(review);
+  const progressPeriods = getWeeklyProgressPeriods(period.days);
+  const progressRows = getSeasonPlayers().map(({ name }) => `
+    <tr><th scope="row">${name}</th>${progressPeriods.map(({ scores }) => {
+      const index = scores.findIndex(({ player }) => player === name);
+      return index < 0 ? "<td>—</td>"
+        : `<td><strong>${rankFor(scores, index)}</strong><small>${formatNumber(scores[index].points)} pts</small></td>`;
+    }).join("")}</tr>`).join("");
   elements.weeklyDetail.innerHTML = `
     <span class="weekly-status">${review.status}</span>
     <h3 class="weekly-headline">${announcement.headline}</h3>
     <p class="weekly-announcer">${announcement.commentary}</p>
     <p class="weekly-coverage">${review.confirmedDays.length} of ${review.expectedDays.length} rounds complete. ${notices}</p>
+    <section class="weekly-progress" aria-label="Weekly standings progress">
+      <h3>Place after each round</h3>
+      <p>Weekly points accumulate through finalized rounds and reset every Monday. Ties share places.</p>
+      ${progressPeriods.length ? `<div class="weekly-progress-scroll"><table class="weekly-progress-table">
+        <thead><tr><th scope="col">Player</th>${progressPeriods.map(({ date }) => `<th scope="col">${formatDate(date, { weekday: "short" })} ${formatDate(date, { day: "numeric" })}</th>`).join("")}</tr></thead>
+        <tbody>${progressRows}</tbody>
+      </table></div>` : '<p class="round-empty">No finalized scores to track yet.</p>'}
+    </section>
     <details class="weekly-scorecard">
     <summary>Scorecard & highlights</summary>
     <p class="weekly-summary">${summary}${!wrapped && outstanding ? ` ${outstanding} ${outstanding === 1 ? "round still needs" : "rounds still need"} confirmation.` : ""}</p>
@@ -521,8 +593,21 @@ function renderChampion(standings, previousStandings, championChangedToday, days
 function renderChart(days) {
   days = getFinalDays(days);
   const ranges = getDailyRanges(days);
+  const weeklyRanges = getWeeklyPeriods(days).reverse().filter(({ days: weekDays }) => weekDays.length > 1);
+  if (!weeklyRanges.some(({ start }) => start === selectedChartWeek)) {
+    selectedChartWeek = weeklyRanges[0]?.start || "";
+  }
   if (chartRange >= ranges.length) chartRange = 0;
   elements.chartView.value = chartView;
+  elements.chartWeekLabel.hidden = chartView !== "weekly";
+  elements.chartWeek.hidden = chartView !== "weekly";
+  elements.chartWeek.disabled = !weeklyRanges.length;
+  elements.chartWeek.innerHTML = weeklyRanges.map(({ start }) => {
+    const weekDates = Array.from({ length: 7 }, (_, index) => shiftDate(start, index))
+      .filter((date) => date.slice(0, 7) === selectedMonth);
+    return `<option value="${start}">${dateRangeLabel(weekDates)}</option>`;
+  }).join("");
+  elements.chartWeek.value = selectedChartWeek;
   elements.chartRange.hidden = chartView === "weekly";
   elements.chartRangeLabel.hidden = chartView === "weekly";
   elements.chartRange.disabled = !ranges.length;
@@ -530,12 +615,16 @@ function renderChart(days) {
     `<option value="${index}">${index === 0 ? "Latest: " : ""}${dateRangeLabel(range)}</option>`
   ).join("");
   elements.chartRange.value = String(chartRange);
-  const periods = chartView === "weekly" ? getWeeklyPeriods(days)
+  const selectedChartPeriod = weeklyRanges.find(({ start }) => start === selectedChartWeek);
+  const periods = chartView === "weekly"
+    ? getWeeklyProgressPeriods(selectedChartPeriod?.days || [])
     : (ranges[chartRange] || []).map((date) => ({ days: [date], label: formatDate(date), scores: getDayScores(date) }));
   elements.chartDescription.textContent = !periods.length
-    ? "No finalized rounds in this month yet. Provisional rounds stay off the chart."
+    ? chartView === "weekly" && days.length
+      ? "Weekly progress appears after at least two finalized rounds in the same week."
+      : "No finalized rounds in this month yet. Provisional rounds stay off the chart."
     : chartView === "weekly"
-      ? "Rank by total points each Monday–Sunday week, within this month. Weeks may be partial. First place is at the top; provisional rounds are excluded."
+      ? `Place by cumulative points through each finalized round of ${dateRangeLabel(Array.from({ length: 7 }, (_, index) => shiftDate(selectedChartWeek, index)).filter((date) => date.slice(0, 7) === selectedMonth))}. Totals reset every Monday.`
       : `${chartRange === 0 ? "Latest" : "Earlier"} ${periods.length} finalized ${periods.length === 1 ? "round" : "rounds"}: ${dateRangeLabel(periods.flatMap(({ days }) => days))}. First place is at the top; provisional rounds are excluded. Choose a range for older rounds; toggle players below.`;
   const width = 500;
   const height = 190;
@@ -546,7 +635,7 @@ function renderChart(days) {
   const playerCount = getSeasonPlayers().length;
   const y = (rank) => margin.top + ((rank - 1) * plotHeight) / (playerCount - 1);
   const daysScores = periods.map(({ scores }) => scores);
-  let svg = `<title id="chart-title">${chartView === "weekly" ? "Weekly" : "Daily"} player rankings</title><desc id="chart-desc">${elements.chartDescription.textContent} Ties share a place. ${playerCount === 5 ? "Fifth" : "Fourth"} place is at the bottom.</desc>`;
+  let svg = `<title id="chart-title">${chartView === "weekly" ? "Weekly progress" : "Daily"} player rankings</title><desc id="chart-desc">${elements.chartDescription.textContent} Ties share a place. ${playerCount === 5 ? "Fifth" : "Fourth"} place is at the bottom.</desc>`;
   if (!periods.length) svg += `<text class="chart-x-label" x="${width / 2}" y="${height / 2}">No finalized rounds yet</text>`;
   for (let rank = 1; rank <= playerCount; rank += 1) {
     svg += `<line class="chart-grid" x1="${margin.left}" y1="${y(rank)}" x2="${width - margin.right}" y2="${y(rank)}"></line>`;
@@ -576,17 +665,43 @@ function renderChart(days) {
     </button>`).join("");
 }
 
-function renderRounds(days) {
-  elements.roundSelector.innerHTML = days.slice().reverse().map((date) => `
+function renderRounds(days, archived = selectedSeasonIsArchive) {
+  const renderRoundButton = (date) => `
     <button class="round-button" type="button" data-date="${date}" aria-pressed="${date === selectedDate}">
       ${formatDate(date)}<small>${isProvisional(date) ? "Provisional" : `${getDayScores(date).length} scores`}</small>
-    </button>`).join("");
+    </button>`;
+  if (archived) {
+    const weeks = getArchivePeriods(days).reverse();
+    if (!weeks.some(({ start }) => start === selectedArchiveWeek)) selectedArchiveWeek = "";
+    elements.roundSelector.setAttribute("aria-label", "Browse archived scores by week");
+    elements.roundSelector.innerHTML = weeks.map((period) => {
+      const standings = getStandings(period.days).filter(({ daysPlayed }) => daysPlayed);
+      const leaders = standings.filter(({ total }) => total === standings[0]?.total);
+      const names = new Intl.ListFormat("en-US").format(leaders.map(({ name }) => name));
+      const summary = !leaders.length ? "No finalized scores"
+        : leaders.length > 1
+          ? `${names} tied · ${formatNumber(leaders[0].total)} pts`
+          : `${names} leads · ${formatNumber(leaders[0].total)} pts`;
+      const label = `${dateRangeLabel(period.expectedDays)}${period.includesMonthEdge ? " · includes month edge" : ""}`;
+      return `<details class="archive-week" name="archive-weeks" data-week="${period.start}"${period.start === selectedArchiveWeek ? " open" : ""}>
+        <summary><strong>${label}</strong><span>${summary}</span><small>${getConfirmedDays(period.expectedDays).length} of ${period.expectedDays.length} rounds confirmed</small></summary>
+        <div class="archive-week-rounds">${period.days.slice().reverse().map(renderRoundButton).join("")}</div>
+      </details>`;
+    }).join("");
+  } else {
+    elements.roundSelector.setAttribute("aria-label", "Choose a daily round");
+    elements.roundSelector.innerHTML = days.slice().reverse().map(renderRoundButton).join("");
+  }
   if (!selectedDate || !days.includes(selectedDate)) selectedDate = days[days.length - 1] || "";
   elements.roundSelector.querySelectorAll(".round-button").forEach((button) => {
     button.setAttribute("aria-pressed", String(button.dataset.date === selectedDate));
   });
-  renderRoundDetail(selectedDate);
-  celebrateRound(selectedDate);
+  if (archived && !archiveRoundDetailVisible) {
+    elements.roundDetail.innerHTML = '<p class="round-empty">Expand a week and choose a day to see its scores.</p>';
+  } else {
+    renderRoundDetail(selectedDate);
+  }
+  celebrateRound(archived && !archiveRoundDetailVisible ? "" : selectedDate);
 }
 
 function renderKrillsgiving() {
@@ -657,6 +772,7 @@ function render() {
   elements.seasonStampLabel.textContent = archived ? "ARCHIVED SEASON" : "CURRENT SEASON";
   elements.crownLabel.textContent = archived ? "THIS MONTH'S CROWN" : "CURRENTLY WEARING THE CROWN";
   elements.seasonDescription.textContent = `${archived ? "Viewing an archived month. " : ""}Each month is a fresh season. Choose a previous month here for archived standings and daily scores.`;
+  selectedSeasonIsArchive = archived;
   renderKrillsgiving();
   renderArcadePlaque();
   const days = getSeasonDays();
@@ -667,10 +783,11 @@ function render() {
   renderChampion(standings, previousStandings, !archived && latestDate === finalDays[finalDays.length - 1], days);
   renderStandings(standings, previousStandings);
   renderChart(days);
-  renderRounds(days);
+  renderRounds(days, archived);
   renderWeeklyReport(days);
   elements.daysLogged.textContent = `${days.length} ${days.length === 1 ? "DAY" : "DAYS"} LOGGED`;
-  elements.roundCount.textContent = `${days.length} ${days.length === 1 ? "ROUND" : "ROUNDS"}`;
+  const count = archived ? getArchivePeriods(days).length : days.length;
+  elements.roundCount.textContent = `${count} ${archived ? (count === 1 ? "PERIOD" : "PERIODS") : (count === 1 ? "ROUND" : "ROUNDS")}`;
   if (latestDate) {
     const [year, month] = latestDate.split("-");
     elements.seasonLabel.textContent = `${new Intl.DateTimeFormat("en-US", { month: "short", timeZone: "UTC" }).format(new Date(`${year}-${month}-01T12:00:00Z`)).toUpperCase()} '${year.slice(-2)}`;
@@ -681,8 +798,14 @@ function render() {
 
 elements.roundSelector.addEventListener("click", (event) => {
   const button = event.target.closest("[data-date]");
-  if (!button || button.dataset.date === selectedDate) return;
+  if (!button) return;
+  const sameDate = button.dataset.date === selectedDate;
+  if (sameDate && (!selectedSeasonIsArchive || archiveRoundDetailVisible)) return;
   selectedDate = button.dataset.date;
+  if (selectedSeasonIsArchive) {
+    selectedArchiveWeek = getArchivePeriods(getSeasonDays()).find(({ days }) => days.includes(selectedDate)).start;
+    archiveRoundDetailVisible = true;
+  }
   renderRounds(getSeasonDays());
 });
 
@@ -699,12 +822,20 @@ elements.seasonSelect.addEventListener("change", (event) => {
   selectedMonth = event.target.value;
   selectedDate = "";
   chartRange = 0;
+  selectedChartWeek = "";
   selectedWeek = "";
+  selectedArchiveWeek = "";
+  archiveRoundDetailVisible = false;
   render();
 });
 
 elements.chartView.addEventListener("change", (event) => {
   chartView = event.target.value;
+  renderChart(getSeasonDays());
+});
+
+elements.chartWeek.addEventListener("change", (event) => {
+  selectedChartWeek = event.target.value;
   renderChart(getSeasonDays());
 });
 
