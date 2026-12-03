@@ -730,6 +730,53 @@ function renderArcadePlaque() {
   if (!elements.arcadePlaque.hidden) elements.arcadeScore.textContent = `${formatNumber(record.points)} PTS`;
 }
 
+function getRoundCommentary(date) {
+  if (!getConfirmedDays([date]).length) return "";
+  const days = getSeasonDays().filter((day) => day <= date);
+  const previous = getStandings(days.filter((day) => day < date));
+  const standings = getStandings(days);
+  const dayScores = getDayScores(date);
+  const winners = dayScores.filter(({ points }) => points === dayScores[0].points);
+  const names = new Intl.ListFormat("en-US");
+  if (!previous.some(({ daysPlayed }) => daysPlayed)) {
+    return `Fresh month, fresh water. ${names.format(winners.map(({ player }) => player))} ${winners.length === 1 ? "sets" : "set"} the pace. The shrimp are withholding judgment.`;
+  }
+  if (!previous.every(({ daysPlayed }) => daysPlayed)) return "";
+  const movements = standings.map((player, index) => {
+    const before = previous.findIndex(({ name }) => name === player.name);
+    return { ...player, rank: standingRank(standings, index), beforeRank: standingRank(previous, before),
+      climb: standingRank(previous, before) - standingRank(standings, index) };
+  });
+  const upset = winners.length === 1 && movements.find(({ name, beforeRank, climb }) =>
+    name === winners[0].player && (beforeRank === previous.length || climb >= 2));
+  const leaders = standings.filter(({ total }) => total === standings[0].total);
+  const previousLeaders = previous.filter(({ total }) => total === previous[0].total);
+  const crownChanged = leaders.length !== previousLeaders.length
+    || leaders.some(({ name }) => !previousLeaders.some((player) => player.name === name));
+  let commentary;
+  if (upset) {
+    commentary = `${upset.name} came from season place ${upset.beforeRank} to win the round with ${formatNumber(winners[0].points)}. The shrimp did not have that on their bingo card.`;
+  } else if (crownChanged) {
+    commentary = `Crown trouble! ${names.format(leaders.map(({ name }) => name))} ${leaders.length === 1 ? "takes" : "share"} the season lead. Someone check the previous management's life jacket.`;
+  } else if (movements.every(({ climb }) => climb === 0)) {
+    commentary = "Same pecking order, different tide. Every season place stayed put. The leaderboard has declined to be interesting.";
+  } else {
+    const biggestClimb = [...movements].sort((a, b) => b.climb - a.climb)[0];
+    commentary = biggestClimb.climb > 0
+      ? `${biggestClimb.name} climbs ${biggestClimb.climb} season ${biggestClimb.climb === 1 ? "place" : "places"}. A little turbulence, but the crown stays aboard.`
+      : "The season places shift, but the crown stays aboard. Mind the wake.";
+  }
+  const last = standings[standings.length - 1];
+  const lowest = dayScores[dayScores.length - 1];
+  if (last.daysPlayed >= 2 && last.wins === 0 && last.name === lowest.player
+      && standings[standings.length - 2].total > last.total
+      && dayScores[dayScores.length - 2].points > lowest.points
+      && standings[0].total - last.total >= 100) {
+    commentary += ` ${last.name} is exploring the ocean floor: ${formatNumber(last.total)} points after ${last.daysPlayed} rounds, ${formatNumber(standings[0].total - last.total)} off the lead. The comeback is floundering.`;
+  }
+  return commentary;
+}
+
 function renderRoundDetail(date) {
   const dayScores = getDayScores(date);
   if (!date) {
@@ -741,6 +788,7 @@ function renderRoundDetail(date) {
   const submittedCount = dayScores.filter(({ pending }) => !pending).length;
   const events = dayScores.filter(({ event }) => event);
   const chrisRetired = date === "2026-11-25" && dayScores.some(({ player, pending }) => player === "Chris" && pending);
+  const commentary = getRoundCommentary(date);
   const eventLabel = (entry) => entry.event === "krillion" ? "🦐 KRILLION! MAX SCORE!" : `🦑 SQUID PARTY!${entry.squidCount ? ` ${entry.squidCount}/7 SQUIDS` : ""}`;
   const eventType = (event) => event === "squid" ? "squid" : "";
   elements.roundDetail.innerHTML = `
@@ -749,6 +797,7 @@ function renderRoundDetail(date) {
       <div><strong>${formatDate(date, { weekday: "long", month: "long", day: "numeric" })}</strong><small>${provisional ? `Provisional: ${submittedCount} of ${getSeasonPlayers(date.slice(0, 7)).length} submitted. Not counted in standings, wins or the chart yet.` : dayScores.length ? `${dayScores.length} ${dayScores.length === 1 ? "score" : "scores"} on the board` : "No scores logged for this day yet"}</small></div>
       ${events.map((entry) => `<span class="round-event ${eventType(entry.event)}">${eventLabel(entry)} · ${entry.player}</span>`).join("")}
     </div>
+    ${commentary ? `<p class="round-note">${commentary}</p>` : ""}
     <div class="round-results">${dayScores.map((entry, index) => `
       <article class="round-result">
         <div class="round-result-top"><span class="round-result-name">${entry.player}</span><span class="round-result-rank">${entry.pending ? "" : String(rankFor(dayScores, index)).padStart(2, "0")}</span></div>

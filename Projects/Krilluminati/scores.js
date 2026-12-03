@@ -14,6 +14,7 @@
 // Weekly reports wrap only with seven dates and confirmed scores for that month's roster.
 // Month-edge weeks stay partial. The latest wrapped week celebrates once per page load, not on archive visits.
 // Archive recaps combine month-edge dates with the adjacent full week; weekly reports keep calendar weeks.
+// Round commentary uses confirmed full-roster results and season standings as of the selected date.
 // Weekly announcer copy follows the lead, ties and season movement; detailed stats live in the collapsed scorecard.
 const scores = [
   { date: "2026-11-01", player: "Kasra", points: 130 },
@@ -166,5 +167,9 @@ const scores = [
   { date: "2026-12-01", player: "Jimmy", points: 270 },
   { date: "2026-12-01", player: "Steven", points: 355 },
   { date: "2026-12-01", player: "Brady", points: 190 },
-  { date: "2026-12-01", player: "Kasra", points: 465 }
+  { date: "2026-12-01", player: "Kasra", points: 465 },
+  { date: "2026-12-02", player: "Brady", points: 415, event: "squid" },
+  { date: "2026-12-02", player: "Jimmy", points: 270 },
+  { date: "2026-12-02", player: "Kasra", points: 355 },
+  { date: "2026-12-02", player: "Steven", points: 365 }
 ];

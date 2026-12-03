@@ -611,13 +611,62 @@ test("November 30 honors Brady's recorded high and Jimmy's six-squid party", () 
 
 test("December 1 starts the reset leaderboard with Kasra at 465", () => {
   const ledger = fs.readFileSync(path.join(projectDir, "scores.js"), "utf8");
-  const { nodes, context } = renderPage(ledger, { today: "2026-12-01T12:00:00" });
+  const { nodes, context } = renderPage(`${ledger}\nscores.splice(0, scores.length, ...scores.filter(({ date }) => date <= "2026-12-01"));`, { today: "2026-12-01T12:00:00" });
   const entries = JSON.parse(vm.runInContext('JSON.stringify(getDayScores("2026-12-01"))', context));
   assert.deepEqual(entries.map(({ player, points }) => [player, points]), [
     ["Kasra", 465], ["Steven", 355], ["Jimmy", 270], ["Brady", 190]
   ]);
   assert.equal(nodes.get("#champion-name").textContent, "Kasra");
   assert.equal(nodes.get("#champion-season-total").textContent, "465 TOTAL POINTS");
+});
+
+test("December 2 celebrates Brady's upset and gives Jimmy a factual rough-start recap", () => {
+  const ledger = fs.readFileSync(path.join(projectDir, "scores.js"), "utf8");
+  const { nodes, context } = renderPage(ledger, { today: "2026-12-02T12:00:00" });
+  const entries = JSON.parse(vm.runInContext('JSON.stringify(getDayScores("2026-12-02"))', context));
+  assert.deepEqual(entries.map(({ player, points, event }) => [player, points, event || null]), [
+    ["Brady", 415, "squid"], ["Steven", 365, null], ["Kasra", 355, null], ["Jimmy", 270, null]
+  ]);
+  assert.equal(nodes.get("#champion-name").textContent, "Kasra");
+  assert.equal(nodes.get("#champion-season-total").textContent, "820 TOTAL POINTS");
+  const detail = nodes.get("#round-detail").innerHTML;
+  assert.match(detail, /Brady came from season place 4 to win the round with 415/);
+  assert.match(detail, /Jimmy is exploring the ocean floor: 540 points after 2 rounds, 280 off the lead/);
+  assert.match(nodes.get("#celebration-announcements").children[0].children[1].textContent, /Brady · Dec 2/);
+  vm.runInContext('renderRoundDetail("2026-12-01")', context);
+  assert.match(nodes.get("#round-detail").innerHTML, /Kasra sets the pace/);
+  assert.doesNotMatch(nodes.get("#round-detail").innerHTML, /ocean floor|Brady came from/);
+});
+
+test("round commentary distinguishes steady places, major climbs, crowns and ties", () => {
+  const players = ["Kasra", "Steven", "Jimmy", "Brady"];
+  const cases = [
+    { before: [400, 300, 200, 100], after: [100, 100, 100, 100], match: /Every season place stayed put/ },
+    { before: [100, 90, 80, 70], after: [10, 10, 100, 10], match: /Jimmy came from season place 3 to win the round with 100/ },
+    { before: [100, 90, 80, 70], after: [10, 30, 10, 10], match: /Crown trouble! Steven takes the season lead/ },
+    { before: [100, 90, 80, 70], after: [10, 20, 10, 10], match: /Kasra and Steven share the season lead/ },
+    { before: [100, 90, 80, 70], after: [100, 10, 30, 10], match: /Jimmy climbs 1 season place/ }
+  ];
+  for (const { before, after, match } of cases) {
+    const entries = [before, after].flatMap((points, index) =>
+      players.map((player, i) => ({ date: `2026-12-0${index + 1}`, player, points: points[i] })));
+    const { nodes } = renderPage(`const scores = ${JSON.stringify(entries)};`);
+    assert.match(nodes.get("#round-detail").innerHTML, match);
+    assert.doesNotMatch(nodes.get("#round-detail").innerHTML, /ocean floor/);
+  }
+});
+
+test("round commentary withholds verdicts for provisional or missing submissions and tied last places", () => {
+  const players = ["Kasra", "Steven", "Jimmy", "Brady"];
+  const entries = players.map((player, index) => ({ date: "2026-12-01", player, points: 400 - index * 100 }));
+  const next = players.map((player) => ({ date: "2026-12-02", player, points: 100 }));
+  for (const round of [next.slice(0, -1), next.map((entry, index) => index === 3 ? { ...entry, points: 0, pending: true } : entry)]) {
+    const { nodes } = renderPage(`const scores = ${JSON.stringify([...entries, ...round])};`);
+    assert.doesNotMatch(nodes.get("#round-detail").innerHTML, /bingo card|Every season place|ocean floor|Crown trouble/);
+  }
+  const tied = players.map((player, index) => ({ date: "2026-12-02", player, points: [200, 200, 100, 200][index] }));
+  const { nodes } = renderPage(`const scores = ${JSON.stringify([...entries, ...tied])};`);
+  assert.doesNotMatch(nodes.get("#round-detail").innerHTML, /ocean floor|bingo card/);
 });
 
 test("arcade plaque excludes provisional records and remains a historical record if later surpassed", () => {
