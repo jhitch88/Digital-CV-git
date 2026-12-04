@@ -622,7 +622,7 @@ test("December 1 starts the reset leaderboard with Kasra at 465", () => {
 
 test("December 2 celebrates Brady's upset and gives Jimmy a factual rough-start recap", () => {
   const ledger = fs.readFileSync(path.join(projectDir, "scores.js"), "utf8");
-  const { nodes, context } = renderPage(ledger, { today: "2026-12-02T12:00:00" });
+  const { nodes, context } = renderPage(`${ledger}\nscores.splice(0, scores.length, ...scores.filter(({ date }) => date <= "2026-12-02"));`, { today: "2026-12-02T12:00:00" });
   const entries = JSON.parse(vm.runInContext('JSON.stringify(getDayScores("2026-12-02"))', context));
   assert.deepEqual(entries.map(({ player, points, event }) => [player, points, event || null]), [
     ["Brady", 415, "squid"], ["Steven", 365, null], ["Kasra", 355, null], ["Jimmy", 270, null]
@@ -636,6 +636,21 @@ test("December 2 celebrates Brady's upset and gives Jimmy a factual rough-start 
   vm.runInContext('renderRoundDetail("2026-12-01")', context);
   assert.match(nodes.get("#round-detail").innerHTML, /Kasra sets the pace/);
   assert.doesNotMatch(nodes.get("#round-detail").innerHTML, /ocean floor|Brady came from/);
+});
+
+test("December 3 scores preserve Kasra's lead and celebrate both squid parties", () => {
+  const ledger = fs.readFileSync(path.join(projectDir, "scores.js"), "utf8");
+  const { nodes, context } = renderPage(ledger, { today: "2026-12-03T12:00:00" });
+  const entries = JSON.parse(vm.runInContext('JSON.stringify(getDayScores("2026-12-03"))', context));
+  assert.deepEqual(entries.map(({ player, points, event }) => [player, points, event || null]), [
+    ["Steven", 470, "squid"], ["Kasra", 415, "squid"], ["Brady", 355, null], ["Jimmy", 320, null]
+  ]);
+  assert.equal(nodes.get("#champion-name").textContent, "Kasra");
+  assert.equal(nodes.get("#champion-season-total").textContent, "1,235 TOTAL POINTS");
+  assert.equal(nodes.get("#champion-lead").textContent, "+45 TOTAL PTS AHEAD");
+  assert.match(nodes.get("#round-detail").innerHTML, /Jimmy is exploring the ocean floor: 860 points after 3 rounds, 375 off the lead/);
+  assert.match(nodes.get("#celebration-announcements").children[0].children[1].textContent, /Steven and Kasra · Dec 3/);
+  assert.equal(nodes.get("#celebration-particles").children.filter(({ className }) => className === "squid-spotlights").length, 1);
 });
 
 test("round commentary distinguishes steady places, major climbs, crowns and ties", () => {
