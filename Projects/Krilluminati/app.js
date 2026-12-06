@@ -816,7 +816,7 @@ function renderRoundDetail(date) {
       ${events.map((entry) => `<span class="round-event ${eventType(entry.event)}">${eventLabel(entry)} · ${entry.player}</span>`).join("")}
     </div>
     ${commentary ? `<p class="round-note">${commentary}</p>` : ""}
-    ${twinsies.map(([points, players]) => `<p class="round-note"><strong>Twinsies!</strong> ${new Intl.ListFormat("en-US").format(players)} matched at ${formatNumber(points)} pts${provisional ? " so far" : ""}.</p>`).join("")}
+    ${twinsies.map(([points, players]) => `<p class="round-note twinsies-note"><strong>Twinsies!</strong> ${new Intl.ListFormat("en-US").format(players)} matched at ${formatNumber(points)} pts${provisional ? " so far" : ""}.</p>`).join("")}
     <div class="round-results">${dayScores.map((entry, index) => `
       <article class="round-result">
         <div class="round-result-top"><span class="round-result-name">${entry.player}</span><span class="round-result-rank">${entry.pending ? "" : String(rankFor(dayScores, index)).padStart(2, "0")}</span></div>
