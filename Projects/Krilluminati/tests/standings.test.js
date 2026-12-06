@@ -667,6 +667,68 @@ test("December 4 crowns Steven and celebrates his squid party", () => {
   assert.match(nodes.get("#celebration-announcements").children[0].children[1].textContent, /Steven · Dec 4/);
 });
 
+test("December 5 celebrates matching squid parties and Kasra's return to the lead", () => {
+  const ledger = fs.readFileSync(path.join(projectDir, "scores.js"), "utf8");
+  const { nodes, context } = renderPage(`${ledger}\nscores.splice(0, scores.length, ...scores.filter(({ date }) => date <= "2026-12-05"));`, { today: "2026-12-05T12:00:00" });
+  const entries = JSON.parse(vm.runInContext('JSON.stringify(getDayScores("2026-12-05"))', context));
+  assert.deepEqual(entries.map(({ player, points, event }) => [player, points, event || null]), [
+    ["Jimmy", 385, "squid"], ["Kasra", 385, "squid"], ["Steven", 315, null], ["Brady", 270, null]
+  ]);
+  assert.equal(nodes.get("#champion-name").textContent, "Kasra");
+  assert.equal(nodes.get("#champion-season-total").textContent, "1,935 TOTAL POINTS");
+  assert.equal(nodes.get("#champion-lead").textContent, "+15 TOTAL PTS AHEAD");
+  assert.match(nodes.get("#round-detail").innerHTML, /Kasra reclaims the crown after Steven's one-day reign/);
+  assert.match(nodes.get("#round-detail").innerHTML, /Twinsies!<\/strong> Jimmy and Kasra matched at 385 pts/);
+  assert.match(nodes.get("#celebration-announcements").children[0].children[1].textContent, /Jimmy and Kasra · Dec 5/);
+  assert.equal(nodes.get("#celebration-particles").children.filter(({ className }) => className === "squid-spotlights").length, 1);
+});
+
+test("quick crown reclaim requires a sole earlier leader and a complete intervening day", () => {
+  const players = ["Kasra", "Steven", "Jimmy", "Brady"];
+  const makeEntries = (rounds) => rounds.flatMap(({ date, points }) =>
+    players.map((player, index) => ({ date, player, points: points[index] })));
+  const cases = [
+    { earlier: [100, 90, 30, 20], middle: [10, 30, 10, 10], expected: /Kasra reclaims the crown after Steven's one-day reign/ },
+    { earlier: [100, 100, 30, 20], middle: [10, 20, 10, 10], expected: /Crown trouble! Kasra takes the season lead/ },
+    { earlier: [100, 90, 30, 20], middle: [10, 30, 10, 10], missing: true, expected: /Crown trouble! Kasra takes the season lead/ }
+  ];
+  for (const { earlier, middle, missing, expected } of cases) {
+    let entries = makeEntries([
+      { date: "2026-12-01", points: earlier },
+      { date: "2026-12-02", points: middle },
+      { date: "2026-12-03", points: [40, 10, 10, 10] }
+    ]);
+    if (missing) entries = entries.filter(({ date, player }) => date !== "2026-12-02" || player !== "Brady");
+    const { nodes } = renderPage(`const scores = ${JSON.stringify(entries)};`);
+    assert.match(nodes.get("#round-detail").innerHTML, expected);
+    if (missing) assert.doesNotMatch(nodes.get("#round-detail").innerHTML, /one-day reign/);
+  }
+});
+
+test("Twinsies highlights each matching score, including confirmed zeros but not pending placeholders", () => {
+  const ledger = `const scores = [
+    { date: "2026-12-01", player: "Steven", points: 200 },
+    { date: "2026-12-01", player: "Jimmy", points: 200 },
+    { date: "2026-12-01", player: "Kasra", points: 0 },
+    { date: "2026-12-01", player: "Brady", points: 0 },
+    { date: "2026-12-02", player: "Steven", points: 200 },
+    { date: "2026-12-02", player: "Jimmy", points: 200 },
+    { date: "2026-12-02", player: "Kasra", points: 200 },
+    { date: "2026-12-02", player: "Brady", points: 0, pending: true }
+  ];`;
+  const { nodes, context } = renderPage(ledger);
+  assert.match(nodes.get("#round-detail").innerHTML, /Twinsies!<\/strong> Steven, Jimmy, and Kasra matched at 200 pts so far/);
+  assert.doesNotMatch(nodes.get("#round-detail").innerHTML, /Brady matched|matched at 0 pts/);
+  vm.runInContext('renderRoundDetail("2026-12-01")', context);
+  const detail = nodes.get("#round-detail").innerHTML;
+  assert.equal((detail.match(/Twinsies!/g) || []).length, 2);
+  assert.match(detail, /Steven and Jimmy matched at 200 pts/);
+  assert.match(detail, /Kasra and Brady matched at 0 pts/);
+  assert.doesNotMatch(detail, /so far/);
+  vm.runInContext('scores.find(entry => entry.date === "2026-12-01" && entry.player === "Brady").pending = true; renderRoundDetail("2026-12-01")', context);
+  assert.doesNotMatch(nodes.get("#round-detail").innerHTML, /matched at 0 pts/);
+});
+
 test("round commentary distinguishes steady places, major climbs, crowns and ties", () => {
   const players = ["Kasra", "Steven", "Jimmy", "Brady"];
   const cases = [

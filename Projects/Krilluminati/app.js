@@ -753,8 +753,19 @@ function getRoundCommentary(date) {
   const previousLeaders = previous.filter(({ total }) => total === previous[0].total);
   const crownChanged = leaders.length !== previousLeaders.length
     || leaders.some(({ name }) => !previousLeaders.some((player) => player.name === name));
+  const yesterday = shiftDate(date, -1);
+  const dayBefore = shiftDate(date, -2);
+  const recentCompleteDays = days.includes(yesterday) && days.includes(dayBefore)
+    && getConfirmedDays([yesterday, dayBefore]).length === 2;
+  const earlierStandings = recentCompleteDays ? getStandings(days.filter((day) => day <= dayBefore)) : [];
+  const quickReclaim = leaders.length === 1 && previousLeaders.length === 1 && crownChanged
+    && earlierStandings.length > 1 && earlierStandings[0].daysPlayed
+    && earlierStandings[0].total > earlierStandings[1].total
+    && earlierStandings[0].name === leaders[0].name;
   let commentary;
-  if (upset) {
+  if (quickReclaim) {
+    commentary = `${leaders[0].name} reclaims the crown after ${previousLeaders[0].name}'s one-day reign. The throne barely had time to dry!`;
+  } else if (upset) {
     commentary = `${upset.name} came from season place ${upset.beforeRank} to win the round with ${formatNumber(winners[0].points)}. The shrimp did not have that on their bingo card.`;
   } else if (crownChanged) {
     commentary = `Crown trouble! ${names.format(leaders.map(({ name }) => name))} ${leaders.length === 1 ? "takes" : "share"} the season lead. Someone check the previous management's life jacket.`;
@@ -787,6 +798,13 @@ function renderRoundDetail(date) {
   const provisional = isProvisional(date);
   const submittedCount = dayScores.filter(({ pending }) => !pending).length;
   const events = dayScores.filter(({ event }) => event);
+  const matchingScores = new Map();
+  for (const { player, points, pending } of dayScores) {
+    if (pending) continue;
+    if (!matchingScores.has(points)) matchingScores.set(points, []);
+    matchingScores.get(points).push(player);
+  }
+  const twinsies = [...matchingScores.entries()].filter(([, players]) => players.length > 1);
   const chrisRetired = date === "2026-11-25" && dayScores.some(({ player, pending }) => player === "Chris" && pending);
   const commentary = getRoundCommentary(date);
   const eventLabel = (entry) => entry.event === "krillion" ? "🦐 KRILLION! MAX SCORE!" : `🦑 SQUID PARTY!${entry.squidCount ? ` ${entry.squidCount}/7 SQUIDS` : ""}`;
@@ -798,6 +816,7 @@ function renderRoundDetail(date) {
       ${events.map((entry) => `<span class="round-event ${eventType(entry.event)}">${eventLabel(entry)} · ${entry.player}</span>`).join("")}
     </div>
     ${commentary ? `<p class="round-note">${commentary}</p>` : ""}
+    ${twinsies.map(([points, players]) => `<p class="round-note"><strong>Twinsies!</strong> ${new Intl.ListFormat("en-US").format(players)} matched at ${formatNumber(points)} pts${provisional ? " so far" : ""}.</p>`).join("")}
     <div class="round-results">${dayScores.map((entry, index) => `
       <article class="round-result">
         <div class="round-result-top"><span class="round-result-name">${entry.player}</span><span class="round-result-rank">${entry.pending ? "" : String(rankFor(dayScores, index)).padStart(2, "0")}</span></div>
