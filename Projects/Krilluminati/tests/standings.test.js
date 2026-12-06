@@ -683,6 +683,18 @@ test("December 5 celebrates matching squid parties and Kasra's return to the lea
   assert.equal(nodes.get("#celebration-particles").children.filter(({ className }) => className === "squid-spotlights").length, 1);
 });
 
+test("December 6 scores extend Kasra's season lead", () => {
+  const ledger = fs.readFileSync(path.join(projectDir, "scores.js"), "utf8");
+  const { nodes, context } = renderPage(ledger, { today: "2026-12-06T12:00:00" });
+  const entries = JSON.parse(vm.runInContext('JSON.stringify(getDayScores("2026-12-06"))', context));
+  assert.deepEqual(entries.map(({ player, points }) => [player, points]), [
+    ["Kasra", 465], ["Steven", 355], ["Brady", 310], ["Jimmy", 300]
+  ]);
+  assert.equal(nodes.get("#champion-name").textContent, "Kasra");
+  assert.equal(nodes.get("#champion-season-total").textContent, "2,400 TOTAL POINTS");
+  assert.equal(nodes.get("#champion-lead").textContent, "+125 TOTAL PTS AHEAD");
+});
+
 test("quick crown reclaim requires a sole earlier leader and a complete intervening day", () => {
   const players = ["Kasra", "Steven", "Jimmy", "Brady"];
   const makeEntries = (rounds) => rounds.flatMap(({ date, points }) =>
