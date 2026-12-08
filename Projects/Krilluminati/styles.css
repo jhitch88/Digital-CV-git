@@ -310,6 +310,8 @@ h1, h2, p { margin-top: 0; }
 .round-event-player.squid { color: #42644b; }
 .round-note { margin: 12px 0 0; padding: 12px 14px; border-radius: 6px; background: #f8e9df; color: var(--navy); font-size: 11px; line-height: 1.5; }
 .round-note + .round-results { margin-top: 12px; }
+.round-badge { display: inline-flex; flex-direction: column; gap: 3px; margin: 12px 0 0; padding: 9px 12px; border: 1px solid var(--line); border-radius: 6px; color: var(--navy); background: var(--white); font-size: 11px; line-height: 1.5; }
+.round-badge strong { font-family: var(--display); }
 
 .round-empty { color: var(--muted); font-size: 11px; margin: 18px 0 0; }
 

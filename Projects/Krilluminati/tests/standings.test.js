@@ -558,7 +558,7 @@ test("December has four players while November retains Chris and all archived sc
     ["Steven", "Jimmy", "Kasra", "Brady"].map((player, rank) => ({
       date: `2026-12-${String(index + 7).padStart(2, "0")}`, player, points: 400 - rank * 20
     }))).flat();
-  const { nodes, context } = renderPage(`${ledger}\nscores.push(...${JSON.stringify(december)});`, { today: "2026-12-13T12:00:00" });
+  const { nodes, context } = renderPage(`${ledger}\nscores.splice(0, scores.length, ...scores.filter(({ date }) => date < "2026-12-07")); scores.push(...${JSON.stringify(december)});`, { today: "2026-12-13T12:00:00" });
   assert.doesNotMatch(nodes.get("#standings-body").innerHTML, />Chris/);
   assert.doesNotMatch(nodes.get("#chart-legend").innerHTML, /Chris/);
   assert.doesNotMatch(nodes.get("#rank-chart").innerHTML, /5TH/);
@@ -685,7 +685,7 @@ test("December 5 celebrates matching squid parties and Kasra's return to the lea
 
 test("December 6 scores extend Kasra's season lead", () => {
   const ledger = fs.readFileSync(path.join(projectDir, "scores.js"), "utf8");
-  const { nodes, context } = renderPage(ledger, { today: "2026-12-06T12:00:00" });
+  const { nodes, context } = renderPage(`${ledger}\nscores.splice(0, scores.length, ...scores.filter(({ date }) => date <= "2026-12-06"));`, { today: "2026-12-06T12:00:00" });
   const entries = JSON.parse(vm.runInContext('JSON.stringify(getDayScores("2026-12-06"))', context));
   assert.deepEqual(entries.map(({ player, points }) => [player, points]), [
     ["Kasra", 465], ["Steven", 355], ["Brady", 310], ["Jimmy", 300]
@@ -693,6 +693,36 @@ test("December 6 scores extend Kasra's season lead", () => {
   assert.equal(nodes.get("#champion-name").textContent, "Kasra");
   assert.equal(nodes.get("#champion-season-total").textContent, "2,400 TOTAL POINTS");
   assert.equal(nodes.get("#champion-lead").textContent, "+125 TOTAL PTS AHEAD");
+});
+
+test("December 7 scores show Kasra and Brady's tie and keep Chris out of December", () => {
+  const ledger = fs.readFileSync(path.join(projectDir, "scores.js"), "utf8");
+  const { nodes, context } = renderPage(`${ledger}\nscores.splice(0, scores.length, ...scores.filter(({ date }) => date <= "2026-12-07"));`, { today: "2026-12-07T12:00:00" });
+  const entries = JSON.parse(vm.runInContext('JSON.stringify(getDayScores("2026-12-07"))', context));
+  assert.deepEqual(entries.map(({ player, points, event }) => [player, points, event || null]), [
+    ["Steven", 420, null], ["Kasra", 415, "squid"], ["Brady", 415, null], ["Jimmy", 240, null]
+  ]);
+  assert.equal(nodes.get("#champion-name").textContent, "Kasra");
+  assert.equal(nodes.get("#champion-season-total").textContent, "2,815 TOTAL POINTS");
+  assert.equal(nodes.get("#champion-lead").textContent, "+120 TOTAL PTS AHEAD");
+  assert.match(nodes.get("#round-detail").innerHTML, /Kasra and Brady matched at 415 pts/);
+  assert.match(nodes.get("#round-detail").innerHTML, /Chris and the Misplaced Month/);
+  assert.match(nodes.get("#round-detail").innerHTML, /November went on an unexpected deep-sea expedition/);
+  assert.match(nodes.get("#celebration-announcements").children[0].children[1].textContent, /Kasra · Dec 7/);
+  assert.doesNotMatch(nodes.get("#standings-body").innerHTML, />Chris/);
+  vm.runInContext('renderRoundDetail("2026-12-06")', context);
+  assert.doesNotMatch(nodes.get("#round-detail").innerHTML, /Chris and the Misplaced Month/);
+});
+
+test("Chris's December 7 badge remains available in the archive without a score", () => {
+  const ledger = fs.readFileSync(path.join(projectDir, "scores.js"), "utf8");
+  const { nodes } = renderPage(`${ledger}\nscores.push({ date: "2027-01-01", player: "Jimmy", points: 100 });`);
+  changeSelect(nodes, "#season-select", "2026-12");
+  nodes.get("#round-selector").listeners.click({
+    target: { closest: () => ({ dataset: { date: "2026-12-07" } }) }
+  });
+  assert.match(nodes.get("#round-detail").innerHTML, /Chris and the Misplaced Month/);
+  assert.doesNotMatch(nodes.get("#round-detail").innerHTML, /round-result-name">Chris/);
 });
 
 test("quick crown reclaim requires a sole earlier leader and a complete intervening day", () => {

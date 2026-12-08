@@ -10,6 +10,10 @@ const ROUND_NOTES = {
   "2026-11-21": "Welcome to the crew, Briles! Congratulations to Brady and family on his son's arrival! 🦐💙"
 };
 
+const ROUND_BADGES = {
+  "2026-12-07": { title: "Chris and the Misplaced Month", detail: "November went on an unexpected deep-sea expedition. 🗃️🦐" }
+};
+
 const elements = {
   championName: document.querySelector("#champion-name"),
   introDescription: document.querySelector("#intro-description"),
@@ -807,6 +811,7 @@ function renderRoundDetail(date) {
   const twinsies = [...matchingScores.entries()].filter(([, players]) => players.length > 1);
   const chrisRetired = date === "2026-11-25" && dayScores.some(({ player, pending }) => player === "Chris" && pending);
   const commentary = getRoundCommentary(date);
+  const badge = ROUND_BADGES[date];
   const eventLabel = (entry) => entry.event === "krillion" ? "🦐 KRILLION! MAX SCORE!" : `🦑 SQUID PARTY!${entry.squidCount ? ` ${entry.squidCount}/7 SQUIDS` : ""}`;
   const eventType = (event) => event === "squid" ? "squid" : "";
   elements.roundDetail.innerHTML = `
@@ -823,6 +828,7 @@ function renderRoundDetail(date) {
         <strong class="round-result-points">${formatNumber(entry.points)} <small>${entry.pending ? "pts (pending)" : "pts"}</small></strong>
         ${entry.event ? `<div class="round-event-player ${eventType(entry.event)}">${eventLabel(entry)}</div>` : ""}
       </article>`).join("")}</div>
+    ${dayScores.length && badge ? `<p class="round-badge"><strong>${badge.title}</strong><span>${badge.detail}</span></p>` : ""}
     ${dayScores.length && ROUND_NOTES[date] ? `<p class="round-note">${ROUND_NOTES[date]}</p>` : ""}
     ${chrisRetired ? `<p class="round-note">Chris said "hell no" and rage-quit Krillion. The shrimp would like to know if he needs a minute. 🦐</p>` : ""}`;
 }
