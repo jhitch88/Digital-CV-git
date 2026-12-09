@@ -714,6 +714,20 @@ test("December 7 scores show Kasra and Brady's tie and keep Chris out of Decembe
   assert.doesNotMatch(nodes.get("#round-detail").innerHTML, /Chris and the Misplaced Month/);
 });
 
+test("December 8 scores give Brady the round win while Kasra keeps the season lead", () => {
+  const ledger = fs.readFileSync(path.join(projectDir, "scores.js"), "utf8");
+  const { nodes, context } = renderPage(`${ledger}\nscores.splice(0, scores.length, ...scores.filter(({ date }) => date <= "2026-12-08"));`, { today: "2026-12-08T12:00:00" });
+  const entries = JSON.parse(vm.runInContext('JSON.stringify(getDayScores("2026-12-08"))', context));
+  assert.deepEqual(entries.map(({ player, points, event }) => [player, points, event || null]), [
+    ["Brady", 390, null], ["Steven", 335, null], ["Kasra", 325, null], ["Jimmy", 305, null]
+  ]);
+  assert.equal(nodes.get("#champion-name").textContent, "Kasra");
+  assert.equal(nodes.get("#champion-season-total").textContent, "3,140 TOTAL POINTS");
+  assert.equal(nodes.get("#champion-lead").textContent, "+110 TOTAL PTS AHEAD");
+  assert.equal(nodes.get("#celebration-announcements").children.length, 0);
+  assert.doesNotMatch(nodes.get("#round-detail").innerHTML, /Chris and the Misplaced Month/);
+});
+
 test("Chris's December 7 badge remains available in the archive without a score", () => {
   const ledger = fs.readFileSync(path.join(projectDir, "scores.js"), "utf8");
   const { nodes } = renderPage(`${ledger}\nscores.push({ date: "2027-01-01", player: "Jimmy", points: 100 });`);
