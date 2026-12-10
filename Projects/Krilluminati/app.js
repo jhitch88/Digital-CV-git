@@ -766,6 +766,11 @@ function getRoundCommentary(date) {
     && earlierStandings.length > 1 && earlierStandings[0].daysPlayed
     && earlierStandings[0].total > earlierStandings[1].total
     && earlierStandings[0].name === leaders[0].name;
+  const consecutiveSteady = recentCompleteDays && earlierStandings.every(({ daysPlayed }) => daysPlayed)
+    && previous.every((player, index) => {
+      const before = earlierStandings.findIndex(({ name }) => name === player.name);
+      return standingRank(previous, index) === standingRank(earlierStandings, before);
+    });
   let commentary;
   if (quickReclaim) {
     commentary = `${leaders[0].name} reclaims the crown after ${previousLeaders[0].name}'s one-day reign. The throne barely had time to dry!`;
@@ -774,7 +779,9 @@ function getRoundCommentary(date) {
   } else if (crownChanged) {
     commentary = `Crown trouble! ${names.format(leaders.map(({ name }) => name))} ${leaders.length === 1 ? "takes" : "share"} the season lead. Someone check the previous management's life jacket.`;
   } else if (movements.every(({ climb }) => climb === 0)) {
-    commentary = "Same pecking order, different tide. Every season place stayed put. The leaderboard has declined to be interesting.";
+    commentary = consecutiveSteady
+      ? "Another day, another motionless leaderboard. The crew may be anchored, but the tide can't stay quiet forever."
+      : "Same pecking order, different tide. Every season place stayed put. The leaderboard has declined to be interesting.";
   } else {
     const biggestClimb = [...movements].sort((a, b) => b.climb - a.climb)[0];
     commentary = biggestClimb.climb > 0
