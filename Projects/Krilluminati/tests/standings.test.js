@@ -743,6 +743,19 @@ test("December 9 scores give Steven the win and leave Kasra in the lead", () => 
   assert.match(nodes.get("#round-detail").innerHTML, /Same pecking order, different tide/);
 });
 
+test("December 10 records Brady's win and Jimmy's squid party", () => {
+  const ledger = fs.readFileSync(path.join(projectDir, "scores.js"), "utf8");
+  const { nodes, context } = renderPage(`${ledger}\nscores.splice(0, scores.length, ...scores.filter(({ date }) => date <= "2026-12-10"));`, { today: "2026-12-10T12:00:00" });
+  const entries = JSON.parse(vm.runInContext('JSON.stringify(getDayScores("2026-12-10"))', context));
+  assert.deepEqual(entries.map(({ player, points, event }) => [player, points, event || null]), [
+    ["Brady", 440, null], ["Jimmy", 415, "squid"], ["Steven", 320, null], ["Kasra", 305, null]
+  ]);
+  assert.equal(nodes.get("#champion-name").textContent, "Kasra");
+  assert.equal(nodes.get("#champion-season-total").textContent, "3,770 TOTAL POINTS");
+  assert.equal(nodes.get("#champion-lead").textContent, "+90 TOTAL PTS AHEAD");
+  assert.match(nodes.get("#celebration-announcements").children[0].children[1].textContent, /Jimmy · Dec 10/);
+});
+
 test("repeated steady standings require consecutive complete rounds and unchanged places", () => {
   const players = ["Kasra", "Steven", "Jimmy", "Brady"];
   const entries = [
