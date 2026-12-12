@@ -774,6 +774,8 @@ function getRoundCommentary(date) {
   let commentary;
   if (quickReclaim) {
     commentary = `${leaders[0].name} reclaims the crown after ${previousLeaders[0].name}'s one-day reign. The throne barely had time to dry!`;
+  } else if (leaders.length > 1) {
+    commentary = `The crown's in a tug-of-war! ${names.format(leaders.map(({ name }) => name))} are sharing the season lead. Somebody find a bigger hat.`;
   } else if (upset) {
     commentary = `${upset.name} came from season place ${upset.beforeRank} to win the round with ${formatNumber(winners[0].points)}. The shrimp did not have that on their bingo card.`;
   } else if (crownChanged) {

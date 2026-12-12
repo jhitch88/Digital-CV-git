@@ -756,6 +756,32 @@ test("December 10 records Brady's win and Jimmy's squid party", () => {
   assert.match(nodes.get("#celebration-announcements").children[0].children[1].textContent, /Jimmy · Dec 10/);
 });
 
+test("December 11 scores tie Kasra and Steven for the season lead", () => {
+  const ledger = fs.readFileSync(path.join(projectDir, "scores.js"), "utf8");
+  const { nodes, context } = renderPage(ledger, { today: "2026-12-11T12:00:00" });
+  const entries = JSON.parse(vm.runInContext('JSON.stringify(getDayScores("2026-12-11"))', context));
+  assert.deepEqual(entries.map(({ player, points, event }) => [player, points, event || null]), [
+    ["Steven", 415, "squid"], ["Kasra", 325, null], ["Brady", 290, null], ["Jimmy", 260, null]
+  ]);
+  assert.equal(nodes.get("#champion-name").textContent, "Steven");
+  assert.equal(nodes.get("#champion-season-total").textContent, "4,095 TOTAL POINTS");
+  assert.equal(nodes.get("#champion-lead").textContent, "ALL TIED UP");
+  assert.equal(nodes.get("#champion-subtitle").textContent, "Steven and Kasra are neck and neck.");
+  assert.match(nodes.get("#round-detail").innerHTML, /The crown's in a tug-of-war! Steven and Kasra are sharing the season lead/);
+  assert.match(nodes.get("#celebration-announcements").children[0].children[1].textContent, /Steven · Dec 11/);
+});
+
+test("shared-crown banter stays accurate when the same players remain tied", () => {
+  const players = ["Kasra", "Steven", "Jimmy", "Brady"];
+  const entries = [
+    { date: "2026-12-01", points: [100, 100, 30, 20] },
+    { date: "2026-12-02", points: [10, 10, 0, 0] }
+  ].flatMap(({ date, points }) => players.map((player, index) => ({ date, player, points: points[index] })));
+  const { nodes } = renderPage(`const scores = ${JSON.stringify(entries)};`);
+  assert.match(nodes.get("#round-detail").innerHTML, /The crown's in a tug-of-war! Kasra and Steven are sharing the season lead/);
+  assert.doesNotMatch(nodes.get("#round-detail").innerHTML, /Same pecking order|takes the season lead/);
+});
+
 test("repeated steady standings require consecutive complete rounds and unchanged places", () => {
   const players = ["Kasra", "Steven", "Jimmy", "Brady"];
   const entries = [
@@ -835,7 +861,7 @@ test("round commentary distinguishes steady places, major climbs, crowns and tie
     { before: [400, 300, 200, 100], after: [100, 100, 100, 100], match: /Every season place stayed put/ },
     { before: [100, 90, 80, 70], after: [10, 10, 100, 10], match: /Jimmy came from season place 3 to win the round with 100/ },
     { before: [100, 90, 80, 70], after: [10, 30, 10, 10], match: /Crown trouble! Steven takes the season lead/ },
-    { before: [100, 90, 80, 70], after: [10, 20, 10, 10], match: /Kasra and Steven share the season lead/ },
+    { before: [100, 90, 80, 70], after: [10, 20, 10, 10], match: /The crown's in a tug-of-war! Kasra and Steven are sharing the season lead/ },
     { before: [100, 90, 80, 70], after: [100, 10, 30, 10], match: /Jimmy climbs 1 season place/ }
   ];
   for (const { before, after, match } of cases) {
