@@ -757,6 +757,8 @@ function getRoundCommentary(date) {
   const previousLeaders = previous.filter(({ total }) => total === previous[0].total);
   const crownChanged = leaders.length !== previousLeaders.length
     || leaders.some(({ name }) => !previousLeaders.some((player) => player.name === name));
+  const brokeSharedLead = leaders.length === 1 && previousLeaders.length > 1
+    && previousLeaders.some(({ name }) => name === leaders[0].name);
   const yesterday = shiftDate(date, -1);
   const dayBefore = shiftDate(date, -2);
   const recentCompleteDays = days.includes(yesterday) && days.includes(dayBefore)
@@ -776,6 +778,10 @@ function getRoundCommentary(date) {
     commentary = `${leaders[0].name} reclaims the crown after ${previousLeaders[0].name}'s one-day reign. The throne barely had time to dry!`;
   } else if (leaders.length > 1) {
     commentary = `The crown's in a tug-of-war! ${names.format(leaders.map(({ name }) => name))} are sharing the season lead. Somebody find a bigger hat.`;
+  } else if (brokeSharedLead) {
+    const gap = leaders[0].total - standings[1].total;
+    const challengers = standings.filter(({ total }) => total === standings[1].total);
+    commentary = `${leaders[0].name} breaks the tie and takes the crown, ${formatNumber(gap)} ${gap === 1 ? "point" : "points"} ahead of ${names.format(challengers.map(({ name }) => name))}. ${gap <= 10 ? "That's barely enough room for a shrimp between them." : "The crew is still circling."}`;
   } else if (upset) {
     commentary = `${upset.name} came from season place ${upset.beforeRank} to win the round with ${formatNumber(winners[0].points)}. The shrimp did not have that on their bingo card.`;
   } else if (crownChanged) {

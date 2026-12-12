@@ -758,7 +758,7 @@ test("December 10 records Brady's win and Jimmy's squid party", () => {
 
 test("December 11 scores tie Kasra and Steven for the season lead", () => {
   const ledger = fs.readFileSync(path.join(projectDir, "scores.js"), "utf8");
-  const { nodes, context } = renderPage(ledger, { today: "2026-12-11T12:00:00" });
+  const { nodes, context } = renderPage(`${ledger}\nscores.splice(0, scores.length, ...scores.filter(({ date }) => date <= "2026-12-11"));`, { today: "2026-12-11T12:00:00" });
   const entries = JSON.parse(vm.runInContext('JSON.stringify(getDayScores("2026-12-11"))', context));
   assert.deepEqual(entries.map(({ player, points, event }) => [player, points, event || null]), [
     ["Steven", 415, "squid"], ["Kasra", 325, null], ["Brady", 290, null], ["Jimmy", 260, null]
@@ -769,6 +769,35 @@ test("December 11 scores tie Kasra and Steven for the season lead", () => {
   assert.equal(nodes.get("#champion-subtitle").textContent, "Steven and Kasra are neck and neck.");
   assert.match(nodes.get("#round-detail").innerHTML, /The crown's in a tug-of-war! Steven and Kasra are sharing the season lead/);
   assert.match(nodes.get("#celebration-announcements").children[0].children[1].textContent, /Steven · Dec 11/);
+});
+
+test("December 12 scores put Steven five points ahead with a squid party", () => {
+  const ledger = fs.readFileSync(path.join(projectDir, "scores.js"), "utf8");
+  const { nodes, context } = renderPage(`${ledger}\nscores.splice(0, scores.length, ...scores.filter(({ date }) => date <= "2026-12-12"));`, { today: "2026-12-12T12:00:00" });
+  const entries = JSON.parse(vm.runInContext('JSON.stringify(getDayScores("2026-12-12"))', context));
+  assert.deepEqual(entries.map(({ player, points, event }) => [player, points, event || null]), [
+    ["Steven", 360, "squid"], ["Kasra", 355, null], ["Brady", 310, null], ["Jimmy", 235, null]
+  ]);
+  assert.equal(nodes.get("#champion-name").textContent, "Steven");
+  assert.equal(nodes.get("#champion-season-total").textContent, "4,455 TOTAL POINTS");
+  assert.equal(nodes.get("#champion-lead").textContent, "+5 TOTAL PTS AHEAD");
+  assert.match(nodes.get("#round-detail").innerHTML, /Steven breaks the tie and takes the crown, 5 points ahead of Kasra\. That's barely enough room for a shrimp between them\./);
+  assert.match(nodes.get("#celebration-announcements").children[0].children[1].textContent, /Steven · Dec 12/);
+});
+
+test("a former co-leader breaking a tie reports the actual gap and tied challengers", () => {
+  const players = ["Kasra", "Steven", "Jimmy", "Brady"];
+  const cases = [
+    { after: [11, 10, 10, 0], expected: /Kasra breaks the tie and takes the crown, 1 point ahead of Jimmy and Steven\. That's barely enough room for a shrimp/ },
+    { after: [30, 10, 10, 0], expected: /Kasra breaks the tie and takes the crown, 20 points ahead of Jimmy and Steven\. The crew is still circling/ }
+  ];
+  for (const { after, expected } of cases) {
+    const entries = [[100, 100, 100, 20], after].flatMap((points, index) =>
+      players.map((player, i) => ({ date: `2026-12-0${index + 1}`, player, points: points[i] })));
+    const { nodes } = renderPage(`const scores = ${JSON.stringify(entries)};`);
+    assert.match(nodes.get("#round-detail").innerHTML, expected);
+    assert.doesNotMatch(nodes.get("#round-detail").innerHTML, /previous management/);
+  }
 });
 
 test("shared-crown banter stays accurate when the same players remain tied", () => {
