@@ -785,6 +785,24 @@ test("December 12 scores put Steven five points ahead with a squid party", () =>
   assert.match(nodes.get("#celebration-announcements").children[0].children[1].textContent, /Steven · Dec 12/);
 });
 
+test("December 13 restores Kasra's lead and wraps the week with a tie", () => {
+  const ledger = fs.readFileSync(path.join(projectDir, "scores.js"), "utf8");
+  const { nodes, context } = renderPage(`${ledger}\nscores.splice(0, scores.length, ...scores.filter(({ date }) => date <= "2026-12-13"));`, { today: "2026-12-13T12:00:00" });
+  const entries = JSON.parse(vm.runInContext('JSON.stringify(getDayScores("2026-12-13"))', context));
+  assert.deepEqual(entries.map(({ player, points, event }) => [player, points, event || null]), [
+    ["Jimmy", 420, null], ["Kasra", 365, null], ["Brady", 355, null], ["Steven", 330, "squid"]
+  ]);
+  assert.equal(nodes.get("#champion-name").textContent, "Kasra");
+  assert.equal(nodes.get("#champion-season-total").textContent, "4,815 TOTAL POINTS");
+  assert.equal(nodes.get("#champion-lead").textContent, "+30 TOTAL PTS AHEAD");
+  assert.match(nodes.get("#celebration-announcements").children[0].children[1].textContent, /Steven · Dec 13/);
+  const weeklyDetail = nodes.get("#weekly-detail").innerHTML;
+  assert.match(weeklyDetail, /Week wrapped/);
+  assert.match(weeklyDetail, /7 of 7 rounds complete/);
+  assert.match(weeklyDetail, /Steven<\/strong><span>2,510 pts/);
+  assert.match(weeklyDetail, /Brady<\/strong><span>2,510 pts/);
+});
+
 test("a former co-leader breaking a tie reports the actual gap and tied challengers", () => {
   const players = ["Kasra", "Steven", "Jimmy", "Brady"];
   const cases = [
