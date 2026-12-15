@@ -803,6 +803,20 @@ test("December 13 restores Kasra's lead and wraps the week with a tie", () => {
   assert.match(weeklyDetail, /Brady<\/strong><span>2,510 pts/);
 });
 
+test("December 14 extends Kasra's lead with two squid parties", () => {
+  const ledger = fs.readFileSync(path.join(projectDir, "scores.js"), "utf8");
+  const { nodes, context } = renderPage(`${ledger}\nscores.splice(0, scores.length, ...scores.filter(({ date }) => date <= "2026-12-14"));`, { today: "2026-12-14T12:00:00" });
+  const entries = JSON.parse(vm.runInContext('JSON.stringify(getDayScores("2026-12-14"))', context));
+  assert.deepEqual(entries.map(({ player, points, event, squidCount }) => [player, points, event || null, squidCount || null]), [
+    ["Kasra", 445, "squid", 6], ["Steven", 395, "squid", null], ["Jimmy", 385, null, null], ["Brady", 365, null, null]
+  ]);
+  assert.equal(nodes.get("#champion-name").textContent, "Kasra");
+  assert.equal(nodes.get("#champion-season-total").textContent, "5,260 TOTAL POINTS");
+  assert.equal(nodes.get("#champion-lead").textContent, "+80 TOTAL PTS AHEAD");
+  assert.match(nodes.get("#celebration-announcements").children[0].children[1].textContent, /Kasra and Steven · Dec 14/);
+  assert.equal(nodes.get("#celebration-particles").children.filter(({ className }) => className === "squid-spotlights").length, 1);
+});
+
 test("a former co-leader breaking a tie reports the actual gap and tied challengers", () => {
   const players = ["Kasra", "Steven", "Jimmy", "Brady"];
   const cases = [
