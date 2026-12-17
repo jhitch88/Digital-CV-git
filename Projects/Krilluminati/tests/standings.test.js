@@ -249,7 +249,35 @@ test("squid counts must describe a squid party and be between five and seven", (
   for (const squidCount of [5, 7]) {
     const entry = { date: "2026-11-23", player: "Steven", points: 445, event: "squid", squidCount };
     const { nodes } = renderPage(`const scores = ${JSON.stringify([entry])};`);
-    assert.equal(nodes.get("#celebration-particles").children.length, 28);
+    assert.equal(nodes.get("#celebration-particles").children.filter(({ className }) => className === "celebration-particle squid").length, 28);
+  }
+});
+
+test("seven squids summon one giant squid alongside other celebrations and clean up", () => {
+  const entries = [
+    { date: "2026-12-01", player: "Jimmy", points: 420, event: "squid", squidCount: 7 },
+    { date: "2026-12-01", player: "Steven", points: 390, event: "squid", squidCount: 7 },
+    { date: "2026-12-01", player: "Kasra", points: 380, event: "krillion" },
+    { date: "2026-12-02", player: "Jimmy", points: 300, event: "squid" }
+  ];
+  for (const reducedMotion of [false, true]) {
+    const { nodes, context, timers } = renderPage(`const scores = ${JSON.stringify(entries)};`, { reducedMotion });
+    vm.runInContext('celebrateRound("2026-12-01")', context);
+    const particles = nodes.get("#celebration-particles");
+    const card = nodes.get("#celebration-announcements").children[0];
+    assert.match(card.children[1].textContent, /Squid party: Jimmy and Steven · Krillion: Kasra/);
+    assert.match(card.children[2].textContent, /Jimmy and Steven: 7 of 7 squids/);
+    assert.equal(particles.children.filter(({ className }) => className === "giant-squid").length, 1);
+    assert.equal(particles.children.filter(({ className }) => className === "krillion-shrine").length, 1);
+    assert.equal(particles.children.filter(({ className }) => className === "squid-spotlights").length, reducedMotion ? 0 : 1);
+    assert.equal(particles.children.filter(({ className }) => className === "celebration-particle squid").length, reducedMotion ? 0 : 28);
+    assert.equal([...timers.values()][0].delay, 7000);
+    [...timers.values()][0].callback();
+    assert.equal(particles.children.length, 0);
+    assert.equal(nodes.get("#celebration-announcements").children.length, 0);
+    vm.runInContext('celebrateRound("2026-12-01"); celebrateRound("2026-12-02")', context);
+    assert.equal(particles.children.filter(({ className }) => className === "giant-squid").length, 0);
+    assert.equal([...timers.values()][0].delay, 4500);
   }
 });
 
@@ -830,6 +858,22 @@ test("December 15 records Twinsies and keeps Kasra ahead with two squid parties"
   assert.match(nodes.get("#round-detail").innerHTML, /Twinsies!<\/strong> Jimmy and Kasra matched at 360 pts/);
   assert.match(nodes.get("#celebration-announcements").children[0].children[1].textContent, /Jimmy and Kasra · Dec 15/);
   assert.equal(nodes.get("#celebration-particles").children.filter(({ className }) => className === "squid-spotlights").length, 1);
+});
+
+test("December 16 celebrates Jimmy's perfect squid party and the full round", () => {
+  const ledger = fs.readFileSync(path.join(projectDir, "scores.js"), "utf8");
+  const { nodes, context } = renderPage(`${ledger}\nscores.splice(0, scores.length, ...scores.filter(({ date }) => date <= "2026-12-16"));`, { today: "2026-12-16T12:00:00" });
+  const entries = JSON.parse(vm.runInContext('JSON.stringify(getDayScores("2026-12-16"))', context));
+  assert.deepEqual(entries.map(({ player, points, event, squidCount }) => [player, points, event || null, squidCount || null]), [
+    ["Jimmy", 420, "squid", 7], ["Brady", 360, "squid", null], ["Steven", 330, "squid", null], ["Kasra", 325, null, null]
+  ]);
+  assert.equal(nodes.get("#champion-name").textContent, "Kasra");
+  assert.equal(nodes.get("#champion-season-total").textContent, "5,945 TOTAL POINTS");
+  assert.equal(nodes.get("#champion-lead").textContent, "+125 TOTAL PTS AHEAD");
+  assert.match(nodes.get("#round-detail").innerHTML, /7\/7 SQUIDS/);
+  assert.match(nodes.get("#celebration-announcements").children[0].children[1].textContent, /Jimmy, Brady, and Steven · Dec 16/);
+  assert.match(nodes.get("#celebration-announcements").children[0].children[2].textContent, /Jimmy: 7 of 7 squids/);
+  assert.equal(nodes.get("#celebration-particles").children.filter(({ className }) => className === "giant-squid").length, 1);
 });
 
 test("a former co-leader breaking a tie reports the actual gap and tied challengers", () => {

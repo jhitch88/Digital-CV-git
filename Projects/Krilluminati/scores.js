@@ -3,6 +3,7 @@
 // Events from the same round share one pop-up, with players grouped by event type.
 // Exactly two squid events in one round add colorful spotlights unless reduced motion is enabled.
 // For a squid event, optionally record squidCount: 5, 6, or 7; six adds extra squid particles.
+// Seven squids summon the giant squid, with a still version for reduced motion.
 // Special round notes are stored by date in ROUND_NOTES in app.js.
 // Use points: 0, pending: true for missing submissions; the whole round stays provisional.
 // Replace pending scores and remove pending when submitted. At close, remove pending to confirm a zero.
@@ -224,5 +225,9 @@ const scores = [
   { date: "2026-12-15", player: "Kasra", points: 360, event: "squid" },
   { date: "2026-12-15", player: "Brady", points: 330 },
   { date: "2026-12-15", player: "Jimmy", points: 360, event: "squid" },
-  { date: "2026-12-15", player: "Steven", points: 310 }
+  { date: "2026-12-15", player: "Steven", points: 310 },
+  { date: "2026-12-16", player: "Kasra", points: 325 },
+  { date: "2026-12-16", player: "Jimmy", points: 420, event: "squid", squidCount: 7 },
+  { date: "2026-12-16", player: "Steven", points: 330, event: "squid" },
+  { date: "2026-12-16", player: "Brady", points: 360, event: "squid" }
 ];

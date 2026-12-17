@@ -79,6 +79,7 @@ function celebrateRound(date) {
   const squidPlayers = achievements.filter(({ event }) => event === "squid").map(({ player }) => player);
   const krillionPlayers = achievements.filter(({ event }) => event === "krillion").map(({ player }) => player);
   const sixSquidPlayers = achievements.filter(({ event, squidCount }) => event === "squid" && squidCount === 6).map(({ player }) => player);
+  const sevenSquidPlayers = achievements.filter(({ event, squidCount }) => event === "squid" && squidCount === 7).map(({ player }) => player);
   const announcement = document.createElement("div");
   announcement.className = squidPlayers.length ? "celebration-card squid" : "celebration-card krillion";
   const title = document.createElement("strong");
@@ -104,6 +105,11 @@ function celebrateRound(date) {
     nearPerfect.textContent = `${new Intl.ListFormat("en-US").format(sixSquidPlayers)}: 6 of 7 squids! One away from a perfect party.`;
     announcement.append(nearPerfect);
   }
+  if (sevenSquidPlayers.length) {
+    const perfect = document.createElement("span");
+    perfect.textContent = `${new Intl.ListFormat("en-US").format(sevenSquidPlayers)}: 7 of 7 squids! The giant squid has arrived!`;
+    announcement.append(perfect);
+  }
   if (note) {
     const milestone = document.createElement("span");
     milestone.textContent = note;
@@ -123,6 +129,25 @@ function celebrateRound(date) {
       <img class="krillion-shrimp" src="images/goldkrill.png" alt="">
     `;
     elements.celebrationParticles.append(shrine);
+  }
+
+  if (sevenSquidPlayers.length) {
+    const giantSquid = document.createElement("div");
+    giantSquid.className = "giant-squid";
+    giantSquid.innerHTML = `
+      <svg viewBox="0 0 200 240" aria-hidden="true">
+        <path class="giant-squid-tentacles" d="M56 157 Q36 191 20 175 M75 166 Q58 215 42 204 M94 170 Q90 225 78 215 M112 170 Q118 225 130 215 M130 166 Q148 215 162 202 M147 157 Q169 191 182 175" />
+        <path class="giant-squid-body" d="M100 8 C83 28 54 51 54 91 L42 120 L57 115 C55 146 69 174 100 174 C131 174 145 146 143 115 L158 120 L146 91 C146 51 117 28 100 8 Z" />
+        <ellipse cx="80" cy="112" rx="15" ry="18" fill="#fff" />
+        <ellipse cx="120" cy="112" rx="15" ry="18" fill="#fff" />
+        <g class="giant-squid-eyes" fill="#12364f">
+          <circle cx="80" cy="113" r="7" /><circle cx="120" cy="113" r="7" />
+        </g>
+        <path d="M90 143 Q100 152 110 143" fill="none" stroke="#7b344e" stroke-width="4" stroke-linecap="round" />
+        <path d="M93 50 L97 39 L101 50 L112 54 L101 58 L97 69 L93 58 L82 54 Z" fill="#fff5bb" />
+      </svg>
+    `;
+    elements.celebrationParticles.append(giantSquid);
   }
 
   const squidParties = squidPlayers.length;
@@ -151,7 +176,7 @@ function celebrateRound(date) {
   celebrationTimeout = setTimeout(() => {
     elements.celebrationParticles.replaceChildren();
     elements.celebrationAnnouncements.replaceChildren();
-  }, 4500);
+  }, sevenSquidPlayers.length ? 7000 : 4500);
 }
 
 function isValidEntry(entry) {

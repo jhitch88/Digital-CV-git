@@ -373,6 +373,34 @@ h1, h2, p { margin-top: 0; }
 .squid-spotlights span:nth-child(2) { --source: calc(37% - 21vmax); --beam-color: #4abaff; --sweep-time: 2.4s; --sweep-offset: -2s; }
 .squid-spotlights span:nth-child(3) { --source: calc(63% - 21vmax); --beam-color: #71ed9a; --sweep-time: 1.8s; --sweep-offset: -.9s; }
 .squid-spotlights span:nth-child(4) { --source: calc(88% - 21vmax); --beam-color: #ffc661; --sweep-time: 2.2s; --sweep-offset: -1.7s; }
+.giant-squid {
+  position: absolute;
+  z-index: 1;
+  top: 8%;
+  left: 50%;
+  width: min(44vw, 240px, 32vh);
+  transform: translateX(-50%);
+  filter: drop-shadow(0 8px 12px #12364f66);
+  animation: giant-squid-visit 7s ease-in-out both;
+}
+.giant-squid svg { display: block; width: 100%; overflow: visible; }
+.giant-squid-body { fill: #f1829d; stroke: #a44c6a; stroke-width: 4; stroke-linejoin: round; }
+.giant-squid-tentacles { fill: none; stroke: #d65d80; stroke-width: 12; stroke-linecap: round; }
+.giant-squid-eyes { animation: giant-squid-look 7s ease-in-out both; }
+@keyframes giant-squid-visit {
+  0% { opacity: 0; transform: translate(-50%, -150%) rotate(-12deg); }
+  14% { opacity: 1; transform: translate(-50%, 8%) rotate(5deg); }
+  20%, 55% { opacity: 1; transform: translate(-50%, 0) rotate(0); }
+  64% { transform: translate(-50%, -8%) rotate(-10deg) scale(1.08); }
+  72% { transform: translate(-50%, 0) rotate(10deg) scale(1.08); }
+  82% { opacity: 1; transform: translate(-50%, -4%) rotate(-5deg); }
+  100% { opacity: 0; transform: translate(-50%, -150%) rotate(12deg); }
+}
+@keyframes giant-squid-look {
+  0%, 20%, 55%, 100% { transform: translateX(0); }
+  27%, 34% { transform: translateX(-6px); }
+  42%, 49% { transform: translateX(6px); }
+}
 @keyframes squid-spotlight-fade {
   0%, 100% { opacity: 0; }
   15%, 78% { opacity: .46; }
@@ -520,5 +548,6 @@ h1, h2, p { margin-top: 0; }
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
   .celebration-particle, .squid-spotlights { display: none; }
   .celebration-card, .weekly-wrap-celebration { animation: none; }
+  .giant-squid, .giant-squid-eyes { animation: none; }
   .krillion-shrine, .krillion-rays, .krillion-halo, .krillion-shrimp, .krillion-sparkle { animation: none; }
 }
