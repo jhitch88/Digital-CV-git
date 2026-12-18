@@ -876,6 +876,23 @@ test("December 16 celebrates Jimmy's perfect squid party and the full round", ()
   assert.equal(nodes.get("#celebration-particles").children.filter(({ className }) => className === "giant-squid").length, 1);
 });
 
+test("December 17 remains provisional while Kasra's score is pending", () => {
+  const ledger = fs.readFileSync(path.join(projectDir, "scores.js"), "utf8");
+  const today = "2026-12-17T12:00:00";
+  const { nodes, context } = renderPage(`${ledger}\nscores.splice(0, scores.length, ...scores.filter(({ date }) => date <= "2026-12-17"));`, { today });
+  const baseline = renderPage(`${ledger}\nscores.splice(0, scores.length, ...scores.filter(({ date }) => date <= "2026-12-16"));`, { today });
+  const entries = JSON.parse(vm.runInContext('JSON.stringify(getDayScores("2026-12-17"))', context));
+  assert.deepEqual(entries.map(({ player, points, pending }) => [player, points, !!pending]), [
+    ["Brady", 410, false], ["Steven", 385, false], ["Jimmy", 295, false], ["Kasra", 0, true]
+  ]);
+  assert.match(nodes.get("#round-detail").innerHTML, /Provisional: 3 of 4 submitted/);
+  assert.match(nodes.get("#round-detail").innerHTML, /0 <small>pts \(pending\)/);
+  assert.equal(nodes.get("#standings-body").innerHTML, baseline.nodes.get("#standings-body").innerHTML);
+  assert.equal(nodes.get("#champion-season-total").textContent, "5,945 TOTAL POINTS");
+  assert.equal(nodes.get("#champion-lead").textContent, "+125 TOTAL PTS AHEAD");
+  assert.equal(nodes.get("#rank-chart").innerHTML, baseline.nodes.get("#rank-chart").innerHTML);
+});
+
 test("a former co-leader breaking a tie reports the actual gap and tied challengers", () => {
   const players = ["Kasra", "Steven", "Jimmy", "Brady"];
   const cases = [
