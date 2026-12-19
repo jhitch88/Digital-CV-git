@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HIPAA-Compliant Excel/CSV Converter</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <h1>Excel/CSV Converter</h1>
+        <p class="subtitle">Convert your Excel (.xls) or CSV files to bank upload format - HIPAA compliant & processed locally</p>
+        
+        <div class="upload-section">
+            <div class="file-upload-area" id="fileUploadArea">
+                <input type="file" id="csvFile" accept=".csv,.xls,.xlsx" />
+                <div class="upload-icon">📁</div>
+                <div class="upload-text">Choose Excel or CSV File</div>
+                <div class="upload-subtext">Click or drag your .xls, .xlsx, or .csv file here<br>File will be automatically converted and downloaded</div>
+            </div>
+        </div>
+    </div>
+    
+    <script src="xlsx.full.min.js"></script>
+    <script src="papaparse.min.js"></script>
+    <script src="script.js"></script>
+</body>
+</html>
