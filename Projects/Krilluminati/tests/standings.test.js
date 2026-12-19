@@ -876,21 +876,32 @@ test("December 16 celebrates Jimmy's perfect squid party and the full round", ()
   assert.equal(nodes.get("#celebration-particles").children.filter(({ className }) => className === "giant-squid").length, 1);
 });
 
-test("December 17 remains provisional while Kasra's score is pending", () => {
+test("December 17 ties Brady and Kasra with all scores confirmed", () => {
   const ledger = fs.readFileSync(path.join(projectDir, "scores.js"), "utf8");
   const today = "2026-12-17T12:00:00";
   const { nodes, context } = renderPage(`${ledger}\nscores.splice(0, scores.length, ...scores.filter(({ date }) => date <= "2026-12-17"));`, { today });
-  const baseline = renderPage(`${ledger}\nscores.splice(0, scores.length, ...scores.filter(({ date }) => date <= "2026-12-16"));`, { today });
   const entries = JSON.parse(vm.runInContext('JSON.stringify(getDayScores("2026-12-17"))', context));
   assert.deepEqual(entries.map(({ player, points, pending }) => [player, points, !!pending]), [
-    ["Brady", 410, false], ["Steven", 385, false], ["Jimmy", 295, false], ["Kasra", 0, true]
+    ["Kasra", 410, false], ["Brady", 410, false], ["Steven", 385, false], ["Jimmy", 295, false]
   ]);
-  assert.match(nodes.get("#round-detail").innerHTML, /Provisional: 3 of 4 submitted/);
-  assert.match(nodes.get("#round-detail").innerHTML, /0 <small>pts \(pending\)/);
-  assert.equal(nodes.get("#standings-body").innerHTML, baseline.nodes.get("#standings-body").innerHTML);
-  assert.equal(nodes.get("#champion-season-total").textContent, "5,945 TOTAL POINTS");
-  assert.equal(nodes.get("#champion-lead").textContent, "+125 TOTAL PTS AHEAD");
-  assert.equal(nodes.get("#rank-chart").innerHTML, baseline.nodes.get("#rank-chart").innerHTML);
+  assert.doesNotMatch(nodes.get("#round-detail").innerHTML, /Provisional/);
+  assert.match(nodes.get("#round-detail").innerHTML, /Twinsies!<\/strong> Kasra and Brady matched at 410 pts/);
+  assert.equal(nodes.get("#champion-season-total").textContent, "6,355 TOTAL POINTS");
+  assert.equal(nodes.get("#champion-lead").textContent, "+150 TOTAL PTS AHEAD");
+});
+
+test("December 18 extends Kasra's lead and celebrates two squid parties", () => {
+  const ledger = fs.readFileSync(path.join(projectDir, "scores.js"), "utf8");
+  const { nodes, context } = renderPage(`${ledger}\nscores.splice(0, scores.length, ...scores.filter(({ date }) => date <= "2026-12-18"));`, { today: "2026-12-18T12:00:00" });
+  const entries = JSON.parse(vm.runInContext('JSON.stringify(getDayScores("2026-12-18"))', context));
+  assert.deepEqual(entries.map(({ player, points, event }) => [player, points, event || null]), [
+    ["Kasra", 395, "squid"], ["Brady", 360, "squid"], ["Steven", 260, null], ["Jimmy", 130, null]
+  ]);
+  assert.equal(nodes.get("#champion-name").textContent, "Kasra");
+  assert.equal(nodes.get("#champion-season-total").textContent, "6,750 TOTAL POINTS");
+  assert.equal(nodes.get("#champion-lead").textContent, "+285 TOTAL PTS AHEAD");
+  assert.match(nodes.get("#celebration-announcements").children[0].children[1].textContent, /Kasra and Brady · Dec 18/);
+  assert.equal(nodes.get("#celebration-particles").children.filter(({ className }) => className === "squid-spotlights").length, 1);
 });
 
 test("a former co-leader breaking a tie reports the actual gap and tied challengers", () => {
