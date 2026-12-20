@@ -904,6 +904,19 @@ test("December 18 extends Kasra's lead and celebrates two squid parties", () => 
   assert.equal(nodes.get("#celebration-particles").children.filter(({ className }) => className === "squid-spotlights").length, 1);
 });
 
+test("December 19 gives Jimmy the win while Kasra keeps the lead", () => {
+  const ledger = fs.readFileSync(path.join(projectDir, "scores.js"), "utf8");
+  const { nodes, context } = renderPage(`${ledger}\nscores.splice(0, scores.length, ...scores.filter(({ date }) => date <= "2026-12-19"));`, { today: "2026-12-19T12:00:00" });
+  const entries = JSON.parse(vm.runInContext('JSON.stringify(getDayScores("2026-12-19"))', context));
+  assert.deepEqual(entries.map(({ player, points }) => [player, points]), [
+    ["Jimmy", 365], ["Brady", 355], ["Kasra", 350], ["Steven", 310]
+  ]);
+  assert.equal(nodes.get("#champion-name").textContent, "Kasra");
+  assert.equal(nodes.get("#champion-season-total").textContent, "7,100 TOTAL POINTS");
+  assert.equal(nodes.get("#champion-lead").textContent, "+325 TOTAL PTS AHEAD");
+  assert.equal(nodes.get("#celebration-announcements").children.length, 0);
+});
+
 test("a former co-leader breaking a tie reports the actual gap and tied challengers", () => {
   const players = ["Kasra", "Steven", "Jimmy", "Brady"];
   const cases = [
