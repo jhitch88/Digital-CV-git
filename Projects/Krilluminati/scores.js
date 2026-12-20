@@ -17,6 +17,7 @@
 // Archive recaps combine month-edge dates with the adjacent full week; weekly reports keep calendar weeks.
 // Round commentary uses confirmed full-roster results and season standings as of the selected date.
 // Round recaps highlight matching submitted scores, including ties outside first place.
+// The all-time arcade leaderboard includes submitted scores from provisional rounds, marked provisional.
 // Weekly announcer copy follows the lead, ties and season movement; detailed stats live in the collapsed scorecard.
 const scores = [
   { date: "2026-11-01", player: "Kasra", points: 130 },
@@ -241,5 +242,9 @@ const scores = [
   { date: "2026-12-19", player: "Steven", points: 310 },
   { date: "2026-12-19", player: "Jimmy", points: 365 },
   { date: "2026-12-19", player: "Brady", points: 355 },
-  { date: "2026-12-19", player: "Kasra", points: 350 }
+  { date: "2026-12-19", player: "Kasra", points: 350 },
+  { date: "2026-12-20", player: "Brady", points: 325 },
+  { date: "2026-12-20", player: "Steven", points: 520 },
+  { date: "2026-12-20", player: "Jimmy", points: 355 },
+  { date: "2026-12-20", player: "Kasra", points: 0, pending: true }
 ];

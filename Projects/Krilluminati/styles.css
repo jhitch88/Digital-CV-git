@@ -160,8 +160,10 @@ h1, h2, p { margin-top: 0; }
 .arcade-heading p, .arcade-heading h2 { margin: 0; }
 .arcade-heading p, .arcade-heading span { font-size: 9px; letter-spacing: 1px; }
 .arcade-heading h2 { margin: 5px 0; color: #fff5cc; font: 700 22px var(--mono); letter-spacing: 2px; }
-.arcade-record { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 20px; font-size: 13px; font-weight: 700; letter-spacing: 1px; }
-.arcade-record strong { color: #9de7da; font-size: 23px; }
+.arcade-records { display: grid; gap: 10px; flex: 1 1 310px; max-width: 470px; margin: 0; padding: 0; list-style: none; }
+.arcade-records li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 12px; align-items: baseline; font-size: 12px; font-weight: 700; overflow-wrap: anywhere; }
+.arcade-records strong { color: #9de7da; font-size: 19px; white-space: nowrap; }
+.arcade-records small { grid-column: 1 / -1; color: #c9d6d2; font-size: 9px; font-weight: 400; }
 
 .stats-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 13px; margin: 14px 0 29px; }
 .stat-card {

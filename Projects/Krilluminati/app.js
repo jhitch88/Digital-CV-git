@@ -1,9 +1,9 @@
 const PLAYERS = [
-  { name: "Steven", color: "#e96945", tint: "#f8e2d9" },
-  { name: "Jimmy", color: "#648b66", tint: "#e3eee2" },
-  { name: "Kasra", color: "#d0a539", tint: "#f7efcf" },
+  { name: "Steven", color: "#e96945", tint: "#f8e2d9", gamertag: "SureShotSuck1" },
+  { name: "Jimmy", color: "#648b66", tint: "#e3eee2", gamertag: "PebbaJebbas" },
+  { name: "Kasra", color: "#d0a539", tint: "#f7efcf", gamertag: "jc4p" },
   { name: "Chris", color: "#6685a1", tint: "#e2ebf1", lastMonth: "2026-11" },
-  { name: "Brady", color: "#9b79a5", tint: "#eee5f0" }
+  { name: "Brady", color: "#9b79a5", tint: "#eee5f0", gamertag: "Brady Gamer" }
 ];
 
 const ROUND_NOTES = {
@@ -37,7 +37,7 @@ const elements = {
   krillsgiving: document.querySelector("#krillsgiving"),
   krillsgivingWinner: document.querySelector("#krillsgiving-winner"),
   arcadePlaque: document.querySelector("#arcade-plaque"),
-  arcadeScore: document.querySelector("#arcade-score"),
+  arcadeScores: document.querySelector("#arcade-scores"),
   crownLabel: document.querySelector("#crown-label"),
   chartView: document.querySelector("#chart-view"),
   chartWeekLabel: document.querySelector("#chart-week-label"),
@@ -750,13 +750,23 @@ function renderKrillsgiving() {
 }
 
 function renderArcadePlaque() {
-  const date = "2026-11-30";
-  const record = getDayScores(date).find(({ player }) => player === "Brady");
-  const finalDays = new Set(getFinalDays(getDays().filter((day) => day <= date)));
-  const eligible = scores.filter((entry) => finalDays.has(entry.date));
-  elements.arcadePlaque.hidden = !record || !finalDays.has(date)
-    || eligible.some(({ points }) => points > record.points);
-  if (!elements.arcadePlaque.hidden) elements.arcadeScore.textContent = `${formatNumber(record.points)} PTS`;
+  const topScores = scores.filter(({ pending }) => !pending)
+    .sort((a, b) => b.points - a.points || a.date.localeCompare(b.date) || a.player.localeCompare(b.player))
+    .slice(0, 3);
+  elements.arcadePlaque.hidden = !topScores.length;
+  elements.arcadeScores.replaceChildren();
+  topScores.forEach((entry, index) => {
+    const item = document.createElement("li");
+    const name = document.createElement("span");
+    const score = document.createElement("strong");
+    const date = document.createElement("small");
+    const { gamertag } = playerInfo(entry.player);
+    name.textContent = `${index + 1}. ${gamertag || entry.player}`;
+    score.textContent = `${formatNumber(entry.points)} PTS`;
+    date.textContent = `${formatDate(entry.date, { month: "short", day: "numeric", year: "numeric" })}${isProvisional(entry.date) ? " · PROVISIONAL" : ""}`;
+    item.append(name, score, date);
+    elements.arcadeScores.append(item);
+  });
 }
 
 function getRoundCommentary(date) {

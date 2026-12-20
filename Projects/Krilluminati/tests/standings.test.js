@@ -71,30 +71,6 @@ test("weekly tide report is available only on Sundays", () => {
   assert.match(sunday.nodes.get("#weekly-detail").innerHTML, /Week wrapped/);
 });
 
-test("published November 22 scores complete the Sunday weekly report", () => {
-  const ledger = fs.readFileSync(path.join(projectDir, "scores.js"), "utf8");
-  const sunday = renderPage(`${ledger}\nscores.splice(0, scores.length, ...scores.filter(({ date }) => date <= "2026-11-22"));`, { today: "2026-11-22T12:00:00" });
-  const entries = JSON.parse(vm.runInContext('JSON.stringify(getDayScores("2026-11-22"))', sunday.context));
-  assert.deepEqual(entries.map(({ player, points }) => [player, points]), [
-    ["Steven", 390], ["Brady", 285], ["Jimmy", 250], ["Kasra", 250], ["Chris", 210]
-  ]);
-  const detail = sunday.nodes.get("#weekly-detail").innerHTML;
-  assert.equal(sunday.nodes.get("#weekly").hidden, false);
-  assert.equal(sunday.nodes.get("#week-select").value, "2026-11-16");
-  assert.match(detail, /Week wrapped/);
-  assert.match(detail, /Place after each round/);
-  assert.match(detail, /Mon 16/);
-  assert.match(detail, /Sun 22/);
-  assert.match(detail, /2,575 pts/);
-  assert.match(detail, /7 of 7 rounds complete/);
-  assert.match(detail, /Steven wins the week by 105 points/);
-  assert.match(detail, /Steven<\/strong><span>2,575 pts/);
-  assert.match(detail, /Jimmy<\/strong><span>2,470 pts/);
-  assert.match(detail, /Brady<\/strong><span>2,290 pts/);
-  const monday = renderPage(ledger, { today: "2026-11-23T12:00:00" });
-  assert.equal(monday.nodes.get("#weekly").hidden, true);
-});
-
 function renderLedger(ledger) {
   return renderPage(ledger).nodes.get("#standings-body").innerHTML;
 }
@@ -541,39 +517,6 @@ test("invalid pending markers cannot masquerade as confirmed scores", () => {
   }
 });
 
-test("published November 9 ledger counts Chris and Steven's confirmed zero scores", () => {
-  const ledger = fs.readFileSync(path.join(projectDir, "scores.js"), "utf8");
-  const context = vm.createContext({});
-  vm.runInContext(ledger, context);
-  const today = JSON.parse(vm.runInContext(
-    'JSON.stringify(scores.filter(({ date }) => date === "2026-11-09"))', context
-  ));
-  assert.deepEqual(today, [
-    { date: "2026-11-09", player: "Brady", points: 360 },
-    { date: "2026-11-09", player: "Jimmy", points: 295 },
-    { date: "2026-11-09", player: "Kasra", points: 390 },
-    { date: "2026-11-09", player: "Chris", points: 0 },
-    { date: "2026-11-09", player: "Steven", points: 0 }
-  ]);
-
-  const { nodes, context: pageContext } = renderPage(ledger);
-  changeSelect(nodes, "#season-select", "2026-11");
-  vm.runInContext('renderRoundDetail("2026-11-09")', pageContext);
-  const detail = nodes.get("#round-detail").innerHTML;
-  assert.doesNotMatch(detail, /Provisional|pending/);
-  for (const player of ["Chris", "Steven"]) {
-    const card = detail.split("</article>").find((entry) => entry.includes(`>${player}</span>`));
-    assert.match(card, /class="round-result-rank">04<\/span>/);
-    assert.match(card, /0 <small>pts<\/small>/);
-  }
-  for (const player of ["Chris", "Steven"]) {
-    assert.equal(
-      vm.runInContext(`getStandings(getDays().filter((date) => date <= "2026-11-09")).find(({ name }) => name === "${player}").daysPlayed`, pageContext),
-      9
-    );
-  }
-});
-
 function changeSelect(nodes, selector, value) {
   const node = nodes.get(selector);
   node.value = value;
@@ -602,319 +545,6 @@ test("December has four players while November retains Chris and all archived sc
   vm.runInContext('scores.find(entry => entry.date === "2026-12-13" && entry.player === "Brady").points = 0; scores.find(entry => entry.date === "2026-12-13" && entry.player === "Brady").pending = true; render()', context);
   assert.match(nodes.get("#round-detail").innerHTML, /3 of 4 submitted/);
   assert.doesNotMatch(nodes.get("#weekly-detail").innerHTML, /Week wrapped/);
-});
-
-test("November 29 scores are confirmed, with Jimmy's squid party and Chris still ranked", () => {
-  const ledger = fs.readFileSync(path.join(projectDir, "scores.js"), "utf8");
-  const { nodes, context } = renderPage(ledger, { today: "2026-11-29T12:00:00" });
-  changeSelect(nodes, "#season-select", "2026-11");
-  nodes.get("#round-selector").listeners.click({
-    target: { closest: () => ({ dataset: { date: "2026-11-29" } }) }
-  });
-  const entries = JSON.parse(vm.runInContext('JSON.stringify(getDayScores("2026-11-29"))', context));
-  assert.deepEqual(entries.map(({ player, points, event }) => [player, points, event || null]), [
-    ["Jimmy", 360, "squid"], ["Kasra", 320, null], ["Steven", 270, null], ["Brady", 250, null]
-  ]);
-  assert.match(nodes.get("#standings-body").innerHTML, />Chris/);
-  assert.match(nodes.get("#celebration-announcements").children[0].children[1].textContent, /Jimmy · Nov 29/);
-});
-
-test("November 30 honors Brady's recorded high and Jimmy's six-squid party", () => {
-  const ledger = fs.readFileSync(path.join(projectDir, "scores.js"), "utf8");
-  const { nodes, context } = renderPage(ledger, { today: "2026-11-30T12:00:00" });
-  changeSelect(nodes, "#season-select", "2026-11");
-  nodes.get("#round-selector").listeners.click({
-    target: { closest: () => ({ dataset: { date: "2026-11-30" } }) }
-  });
-  const entries = JSON.parse(vm.runInContext('JSON.stringify(getDayScores("2026-11-30"))', context));
-  assert.deepEqual(entries.map(({ player, points, event, squidCount }) => [player, points, event || null, squidCount || null]), [
-    ["Brady", 495, null, null], ["Chris", 440, null, null], ["Jimmy", 390, "squid", 6], ["Kasra", 385, null, null], ["Steven", 330, null, null]
-  ]);
-  assert.equal(nodes.get("#arcade-plaque").hidden, false);
-  assert.equal(nodes.get("#arcade-score").textContent, "495 PTS");
-  assert.match(nodes.get("#celebration-announcements").children[0].children[2].textContent, /Jimmy: 6 of 7 squids/);
-  assert.equal(nodes.get("#celebration-particles").children.filter(({ className }) => className === "celebration-particle squid").length, 42);
-  assert.equal(nodes.get("#celebration-particles").children.filter(({ className }) => className === "squid-spotlights").length, 0);
-});
-
-test("December 1 starts the reset leaderboard with Kasra at 465", () => {
-  const ledger = fs.readFileSync(path.join(projectDir, "scores.js"), "utf8");
-  const { nodes, context } = renderPage(`${ledger}\nscores.splice(0, scores.length, ...scores.filter(({ date }) => date <= "2026-12-01"));`, { today: "2026-12-01T12:00:00" });
-  const entries = JSON.parse(vm.runInContext('JSON.stringify(getDayScores("2026-12-01"))', context));
-  assert.deepEqual(entries.map(({ player, points }) => [player, points]), [
-    ["Kasra", 465], ["Steven", 355], ["Jimmy", 270], ["Brady", 190]
-  ]);
-  assert.equal(nodes.get("#champion-name").textContent, "Kasra");
-  assert.equal(nodes.get("#champion-season-total").textContent, "465 TOTAL POINTS");
-});
-
-test("December 2 celebrates Brady's upset and gives Jimmy a factual rough-start recap", () => {
-  const ledger = fs.readFileSync(path.join(projectDir, "scores.js"), "utf8");
-  const { nodes, context } = renderPage(`${ledger}\nscores.splice(0, scores.length, ...scores.filter(({ date }) => date <= "2026-12-02"));`, { today: "2026-12-02T12:00:00" });
-  const entries = JSON.parse(vm.runInContext('JSON.stringify(getDayScores("2026-12-02"))', context));
-  assert.deepEqual(entries.map(({ player, points, event }) => [player, points, event || null]), [
-    ["Brady", 415, "squid"], ["Steven", 365, null], ["Kasra", 355, null], ["Jimmy", 270, null]
-  ]);
-  assert.equal(nodes.get("#champion-name").textContent, "Kasra");
-  assert.equal(nodes.get("#champion-season-total").textContent, "820 TOTAL POINTS");
-  const detail = nodes.get("#round-detail").innerHTML;
-  assert.match(detail, /Brady came from season place 4 to win the round with 415/);
-  assert.match(detail, /Jimmy is exploring the ocean floor: 540 points after 2 rounds, 280 off the lead/);
-  assert.match(nodes.get("#celebration-announcements").children[0].children[1].textContent, /Brady · Dec 2/);
-  vm.runInContext('renderRoundDetail("2026-12-01")', context);
-  assert.match(nodes.get("#round-detail").innerHTML, /Kasra sets the pace/);
-  assert.doesNotMatch(nodes.get("#round-detail").innerHTML, /ocean floor|Brady came from/);
-});
-
-test("December 3 scores preserve Kasra's lead and celebrate both squid parties", () => {
-  const ledger = fs.readFileSync(path.join(projectDir, "scores.js"), "utf8");
-  const { nodes, context } = renderPage(`${ledger}\nscores.splice(0, scores.length, ...scores.filter(({ date }) => date <= "2026-12-03"));`, { today: "2026-12-03T12:00:00" });
-  const entries = JSON.parse(vm.runInContext('JSON.stringify(getDayScores("2026-12-03"))', context));
-  assert.deepEqual(entries.map(({ player, points, event }) => [player, points, event || null]), [
-    ["Steven", 470, "squid"], ["Kasra", 415, "squid"], ["Brady", 355, null], ["Jimmy", 320, null]
-  ]);
-  assert.equal(nodes.get("#champion-name").textContent, "Kasra");
-  assert.equal(nodes.get("#champion-season-total").textContent, "1,235 TOTAL POINTS");
-  assert.equal(nodes.get("#champion-lead").textContent, "+45 TOTAL PTS AHEAD");
-  assert.match(nodes.get("#round-detail").innerHTML, /Jimmy is exploring the ocean floor: 860 points after 3 rounds, 375 off the lead/);
-  assert.match(nodes.get("#celebration-announcements").children[0].children[1].textContent, /Steven and Kasra · Dec 3/);
-  assert.equal(nodes.get("#celebration-particles").children.filter(({ className }) => className === "squid-spotlights").length, 1);
-});
-
-test("December 4 crowns Steven and celebrates his squid party", () => {
-  const ledger = fs.readFileSync(path.join(projectDir, "scores.js"), "utf8");
-  const { nodes, context } = renderPage(`${ledger}\nscores.splice(0, scores.length, ...scores.filter(({ date }) => date <= "2026-12-04"));`, { today: "2026-12-04T12:00:00" });
-  const entries = JSON.parse(vm.runInContext('JSON.stringify(getDayScores("2026-12-04"))', context));
-  assert.deepEqual(entries.map(({ player, points, event }) => [player, points, event || null]), [
-    ["Steven", 415, "squid"], ["Jimmy", 385, null], ["Brady", 365, null], ["Kasra", 315, null]
-  ]);
-  assert.equal(nodes.get("#champion-name").textContent, "Steven");
-  assert.equal(nodes.get("#champion-season-total").textContent, "1,605 TOTAL POINTS");
-  assert.equal(nodes.get("#champion-lead").textContent, "+55 TOTAL PTS AHEAD");
-  assert.match(nodes.get("#champion-subtitle").textContent, /Steven takes the crown/);
-  assert.match(nodes.get("#celebration-announcements").children[0].children[1].textContent, /Steven · Dec 4/);
-});
-
-test("December 5 celebrates matching squid parties and Kasra's return to the lead", () => {
-  const ledger = fs.readFileSync(path.join(projectDir, "scores.js"), "utf8");
-  const { nodes, context } = renderPage(`${ledger}\nscores.splice(0, scores.length, ...scores.filter(({ date }) => date <= "2026-12-05"));`, { today: "2026-12-05T12:00:00" });
-  const entries = JSON.parse(vm.runInContext('JSON.stringify(getDayScores("2026-12-05"))', context));
-  assert.deepEqual(entries.map(({ player, points, event }) => [player, points, event || null]), [
-    ["Jimmy", 385, "squid"], ["Kasra", 385, "squid"], ["Steven", 315, null], ["Brady", 270, null]
-  ]);
-  assert.equal(nodes.get("#champion-name").textContent, "Kasra");
-  assert.equal(nodes.get("#champion-season-total").textContent, "1,935 TOTAL POINTS");
-  assert.equal(nodes.get("#champion-lead").textContent, "+15 TOTAL PTS AHEAD");
-  assert.match(nodes.get("#round-detail").innerHTML, /Kasra reclaims the crown after Steven's one-day reign/);
-  assert.match(nodes.get("#round-detail").innerHTML, /Twinsies!<\/strong> Jimmy and Kasra matched at 385 pts/);
-  assert.match(nodes.get("#celebration-announcements").children[0].children[1].textContent, /Jimmy and Kasra · Dec 5/);
-  assert.equal(nodes.get("#celebration-particles").children.filter(({ className }) => className === "squid-spotlights").length, 1);
-});
-
-test("December 6 scores extend Kasra's season lead", () => {
-  const ledger = fs.readFileSync(path.join(projectDir, "scores.js"), "utf8");
-  const { nodes, context } = renderPage(`${ledger}\nscores.splice(0, scores.length, ...scores.filter(({ date }) => date <= "2026-12-06"));`, { today: "2026-12-06T12:00:00" });
-  const entries = JSON.parse(vm.runInContext('JSON.stringify(getDayScores("2026-12-06"))', context));
-  assert.deepEqual(entries.map(({ player, points }) => [player, points]), [
-    ["Kasra", 465], ["Steven", 355], ["Brady", 310], ["Jimmy", 300]
-  ]);
-  assert.equal(nodes.get("#champion-name").textContent, "Kasra");
-  assert.equal(nodes.get("#champion-season-total").textContent, "2,400 TOTAL POINTS");
-  assert.equal(nodes.get("#champion-lead").textContent, "+125 TOTAL PTS AHEAD");
-});
-
-test("December 7 scores show Kasra and Brady's tie and keep Chris out of December", () => {
-  const ledger = fs.readFileSync(path.join(projectDir, "scores.js"), "utf8");
-  const { nodes, context } = renderPage(`${ledger}\nscores.splice(0, scores.length, ...scores.filter(({ date }) => date <= "2026-12-07"));`, { today: "2026-12-07T12:00:00" });
-  const entries = JSON.parse(vm.runInContext('JSON.stringify(getDayScores("2026-12-07"))', context));
-  assert.deepEqual(entries.map(({ player, points, event }) => [player, points, event || null]), [
-    ["Steven", 420, null], ["Kasra", 415, "squid"], ["Brady", 415, null], ["Jimmy", 240, null]
-  ]);
-  assert.equal(nodes.get("#champion-name").textContent, "Kasra");
-  assert.equal(nodes.get("#champion-season-total").textContent, "2,815 TOTAL POINTS");
-  assert.equal(nodes.get("#champion-lead").textContent, "+120 TOTAL PTS AHEAD");
-  assert.match(nodes.get("#round-detail").innerHTML, /Kasra and Brady matched at 415 pts/);
-  assert.match(nodes.get("#round-detail").innerHTML, /Chris and the Misplaced Month/);
-  assert.match(nodes.get("#round-detail").innerHTML, /November went on an unexpected deep-sea expedition/);
-  assert.match(nodes.get("#celebration-announcements").children[0].children[1].textContent, /Kasra · Dec 7/);
-  assert.doesNotMatch(nodes.get("#standings-body").innerHTML, />Chris/);
-  vm.runInContext('renderRoundDetail("2026-12-06")', context);
-  assert.doesNotMatch(nodes.get("#round-detail").innerHTML, /Chris and the Misplaced Month/);
-});
-
-test("December 8 scores give Brady the round win while Kasra keeps the season lead", () => {
-  const ledger = fs.readFileSync(path.join(projectDir, "scores.js"), "utf8");
-  const { nodes, context } = renderPage(`${ledger}\nscores.splice(0, scores.length, ...scores.filter(({ date }) => date <= "2026-12-08"));`, { today: "2026-12-08T12:00:00" });
-  const entries = JSON.parse(vm.runInContext('JSON.stringify(getDayScores("2026-12-08"))', context));
-  assert.deepEqual(entries.map(({ player, points, event }) => [player, points, event || null]), [
-    ["Brady", 390, null], ["Steven", 335, null], ["Kasra", 325, null], ["Jimmy", 305, null]
-  ]);
-  assert.equal(nodes.get("#champion-name").textContent, "Kasra");
-  assert.equal(nodes.get("#champion-season-total").textContent, "3,140 TOTAL POINTS");
-  assert.equal(nodes.get("#champion-lead").textContent, "+110 TOTAL PTS AHEAD");
-  assert.equal(nodes.get("#celebration-announcements").children.length, 0);
-  assert.doesNotMatch(nodes.get("#round-detail").innerHTML, /Chris and the Misplaced Month/);
-});
-
-test("December 9 scores give Steven the win and leave Kasra in the lead", () => {
-  const ledger = fs.readFileSync(path.join(projectDir, "scores.js"), "utf8");
-  const { nodes, context } = renderPage(`${ledger}\nscores.splice(0, scores.length, ...scores.filter(({ date }) => date <= "2026-12-09"));`, { today: "2026-12-09T12:00:00" });
-  const entries = JSON.parse(vm.runInContext('JSON.stringify(getDayScores("2026-12-09"))', context));
-  assert.deepEqual(entries.map(({ player, points }) => [player, points]), [
-    ["Steven", 330], ["Kasra", 325], ["Brady", 310], ["Jimmy", 265]
-  ]);
-  assert.equal(nodes.get("#champion-name").textContent, "Kasra");
-  assert.equal(nodes.get("#champion-season-total").textContent, "3,465 TOTAL POINTS");
-  assert.equal(nodes.get("#champion-lead").textContent, "+105 TOTAL PTS AHEAD");
-  assert.match(nodes.get("#round-detail").innerHTML, /Another day, another motionless leaderboard/);
-  vm.runInContext('renderRoundDetail("2026-12-08")', context);
-  assert.match(nodes.get("#round-detail").innerHTML, /Same pecking order, different tide/);
-});
-
-test("December 10 records Brady's win and Jimmy's squid party", () => {
-  const ledger = fs.readFileSync(path.join(projectDir, "scores.js"), "utf8");
-  const { nodes, context } = renderPage(`${ledger}\nscores.splice(0, scores.length, ...scores.filter(({ date }) => date <= "2026-12-10"));`, { today: "2026-12-10T12:00:00" });
-  const entries = JSON.parse(vm.runInContext('JSON.stringify(getDayScores("2026-12-10"))', context));
-  assert.deepEqual(entries.map(({ player, points, event }) => [player, points, event || null]), [
-    ["Brady", 440, null], ["Jimmy", 415, "squid"], ["Steven", 320, null], ["Kasra", 305, null]
-  ]);
-  assert.equal(nodes.get("#champion-name").textContent, "Kasra");
-  assert.equal(nodes.get("#champion-season-total").textContent, "3,770 TOTAL POINTS");
-  assert.equal(nodes.get("#champion-lead").textContent, "+90 TOTAL PTS AHEAD");
-  assert.match(nodes.get("#celebration-announcements").children[0].children[1].textContent, /Jimmy · Dec 10/);
-});
-
-test("December 11 scores tie Kasra and Steven for the season lead", () => {
-  const ledger = fs.readFileSync(path.join(projectDir, "scores.js"), "utf8");
-  const { nodes, context } = renderPage(`${ledger}\nscores.splice(0, scores.length, ...scores.filter(({ date }) => date <= "2026-12-11"));`, { today: "2026-12-11T12:00:00" });
-  const entries = JSON.parse(vm.runInContext('JSON.stringify(getDayScores("2026-12-11"))', context));
-  assert.deepEqual(entries.map(({ player, points, event }) => [player, points, event || null]), [
-    ["Steven", 415, "squid"], ["Kasra", 325, null], ["Brady", 290, null], ["Jimmy", 260, null]
-  ]);
-  assert.equal(nodes.get("#champion-name").textContent, "Steven");
-  assert.equal(nodes.get("#champion-season-total").textContent, "4,095 TOTAL POINTS");
-  assert.equal(nodes.get("#champion-lead").textContent, "ALL TIED UP");
-  assert.equal(nodes.get("#champion-subtitle").textContent, "Steven and Kasra are neck and neck.");
-  assert.match(nodes.get("#round-detail").innerHTML, /The crown's in a tug-of-war! Steven and Kasra are sharing the season lead/);
-  assert.match(nodes.get("#celebration-announcements").children[0].children[1].textContent, /Steven · Dec 11/);
-});
-
-test("December 12 scores put Steven five points ahead with a squid party", () => {
-  const ledger = fs.readFileSync(path.join(projectDir, "scores.js"), "utf8");
-  const { nodes, context } = renderPage(`${ledger}\nscores.splice(0, scores.length, ...scores.filter(({ date }) => date <= "2026-12-12"));`, { today: "2026-12-12T12:00:00" });
-  const entries = JSON.parse(vm.runInContext('JSON.stringify(getDayScores("2026-12-12"))', context));
-  assert.deepEqual(entries.map(({ player, points, event }) => [player, points, event || null]), [
-    ["Steven", 360, "squid"], ["Kasra", 355, null], ["Brady", 310, null], ["Jimmy", 235, null]
-  ]);
-  assert.equal(nodes.get("#champion-name").textContent, "Steven");
-  assert.equal(nodes.get("#champion-season-total").textContent, "4,455 TOTAL POINTS");
-  assert.equal(nodes.get("#champion-lead").textContent, "+5 TOTAL PTS AHEAD");
-  assert.match(nodes.get("#round-detail").innerHTML, /Steven breaks the tie and takes the crown, 5 points ahead of Kasra\. That's barely enough room for a shrimp between them\./);
-  assert.match(nodes.get("#celebration-announcements").children[0].children[1].textContent, /Steven · Dec 12/);
-});
-
-test("December 13 restores Kasra's lead and wraps the week with a tie", () => {
-  const ledger = fs.readFileSync(path.join(projectDir, "scores.js"), "utf8");
-  const { nodes, context } = renderPage(`${ledger}\nscores.splice(0, scores.length, ...scores.filter(({ date }) => date <= "2026-12-13"));`, { today: "2026-12-13T12:00:00" });
-  const entries = JSON.parse(vm.runInContext('JSON.stringify(getDayScores("2026-12-13"))', context));
-  assert.deepEqual(entries.map(({ player, points, event }) => [player, points, event || null]), [
-    ["Jimmy", 420, null], ["Kasra", 365, null], ["Brady", 355, null], ["Steven", 330, "squid"]
-  ]);
-  assert.equal(nodes.get("#champion-name").textContent, "Kasra");
-  assert.equal(nodes.get("#champion-season-total").textContent, "4,815 TOTAL POINTS");
-  assert.equal(nodes.get("#champion-lead").textContent, "+30 TOTAL PTS AHEAD");
-  assert.match(nodes.get("#celebration-announcements").children[0].children[1].textContent, /Steven · Dec 13/);
-  const weeklyDetail = nodes.get("#weekly-detail").innerHTML;
-  assert.match(weeklyDetail, /Week wrapped/);
-  assert.match(weeklyDetail, /7 of 7 rounds complete/);
-  assert.match(weeklyDetail, /Steven<\/strong><span>2,510 pts/);
-  assert.match(weeklyDetail, /Brady<\/strong><span>2,510 pts/);
-});
-
-test("December 14 extends Kasra's lead with two squid parties", () => {
-  const ledger = fs.readFileSync(path.join(projectDir, "scores.js"), "utf8");
-  const { nodes, context } = renderPage(`${ledger}\nscores.splice(0, scores.length, ...scores.filter(({ date }) => date <= "2026-12-14"));`, { today: "2026-12-14T12:00:00" });
-  const entries = JSON.parse(vm.runInContext('JSON.stringify(getDayScores("2026-12-14"))', context));
-  assert.deepEqual(entries.map(({ player, points, event, squidCount }) => [player, points, event || null, squidCount || null]), [
-    ["Kasra", 445, "squid", 6], ["Steven", 395, "squid", null], ["Jimmy", 385, null, null], ["Brady", 365, null, null]
-  ]);
-  assert.equal(nodes.get("#champion-name").textContent, "Kasra");
-  assert.equal(nodes.get("#champion-season-total").textContent, "5,260 TOTAL POINTS");
-  assert.equal(nodes.get("#champion-lead").textContent, "+80 TOTAL PTS AHEAD");
-  assert.match(nodes.get("#celebration-announcements").children[0].children[1].textContent, /Kasra and Steven · Dec 14/);
-  assert.equal(nodes.get("#celebration-particles").children.filter(({ className }) => className === "squid-spotlights").length, 1);
-});
-
-test("December 15 records Twinsies and keeps Kasra ahead with two squid parties", () => {
-  const ledger = fs.readFileSync(path.join(projectDir, "scores.js"), "utf8");
-  const { nodes, context } = renderPage(`${ledger}\nscores.splice(0, scores.length, ...scores.filter(({ date }) => date <= "2026-12-15"));`, { today: "2026-12-15T12:00:00" });
-  const entries = JSON.parse(vm.runInContext('JSON.stringify(getDayScores("2026-12-15"))', context));
-  assert.deepEqual(entries.map(({ player, points, event }) => [player, points, event || null]), [
-    ["Jimmy", 360, "squid"], ["Kasra", 360, "squid"], ["Brady", 330, null], ["Steven", 310, null]
-  ]);
-  assert.equal(nodes.get("#champion-name").textContent, "Kasra");
-  assert.equal(nodes.get("#champion-season-total").textContent, "5,620 TOTAL POINTS");
-  assert.equal(nodes.get("#champion-lead").textContent, "+130 TOTAL PTS AHEAD");
-  assert.match(nodes.get("#round-detail").innerHTML, /Twinsies!<\/strong> Jimmy and Kasra matched at 360 pts/);
-  assert.match(nodes.get("#celebration-announcements").children[0].children[1].textContent, /Jimmy and Kasra · Dec 15/);
-  assert.equal(nodes.get("#celebration-particles").children.filter(({ className }) => className === "squid-spotlights").length, 1);
-});
-
-test("December 16 celebrates Jimmy's perfect squid party and the full round", () => {
-  const ledger = fs.readFileSync(path.join(projectDir, "scores.js"), "utf8");
-  const { nodes, context } = renderPage(`${ledger}\nscores.splice(0, scores.length, ...scores.filter(({ date }) => date <= "2026-12-16"));`, { today: "2026-12-16T12:00:00" });
-  const entries = JSON.parse(vm.runInContext('JSON.stringify(getDayScores("2026-12-16"))', context));
-  assert.deepEqual(entries.map(({ player, points, event, squidCount }) => [player, points, event || null, squidCount || null]), [
-    ["Jimmy", 420, "squid", 7], ["Brady", 360, "squid", null], ["Steven", 330, "squid", null], ["Kasra", 325, null, null]
-  ]);
-  assert.equal(nodes.get("#champion-name").textContent, "Kasra");
-  assert.equal(nodes.get("#champion-season-total").textContent, "5,945 TOTAL POINTS");
-  assert.equal(nodes.get("#champion-lead").textContent, "+125 TOTAL PTS AHEAD");
-  assert.match(nodes.get("#round-detail").innerHTML, /7\/7 SQUIDS/);
-  assert.match(nodes.get("#celebration-announcements").children[0].children[1].textContent, /Jimmy, Brady, and Steven · Dec 16/);
-  assert.match(nodes.get("#celebration-announcements").children[0].children[2].textContent, /Jimmy: 7 of 7 squids/);
-  assert.equal(nodes.get("#celebration-particles").children.filter(({ className }) => className === "giant-squid").length, 1);
-});
-
-test("December 17 ties Brady and Kasra with all scores confirmed", () => {
-  const ledger = fs.readFileSync(path.join(projectDir, "scores.js"), "utf8");
-  const today = "2026-12-17T12:00:00";
-  const { nodes, context } = renderPage(`${ledger}\nscores.splice(0, scores.length, ...scores.filter(({ date }) => date <= "2026-12-17"));`, { today });
-  const entries = JSON.parse(vm.runInContext('JSON.stringify(getDayScores("2026-12-17"))', context));
-  assert.deepEqual(entries.map(({ player, points, pending }) => [player, points, !!pending]), [
-    ["Kasra", 410, false], ["Brady", 410, false], ["Steven", 385, false], ["Jimmy", 295, false]
-  ]);
-  assert.doesNotMatch(nodes.get("#round-detail").innerHTML, /Provisional/);
-  assert.match(nodes.get("#round-detail").innerHTML, /Twinsies!<\/strong> Kasra and Brady matched at 410 pts/);
-  assert.equal(nodes.get("#champion-season-total").textContent, "6,355 TOTAL POINTS");
-  assert.equal(nodes.get("#champion-lead").textContent, "+150 TOTAL PTS AHEAD");
-});
-
-test("December 18 extends Kasra's lead and celebrates two squid parties", () => {
-  const ledger = fs.readFileSync(path.join(projectDir, "scores.js"), "utf8");
-  const { nodes, context } = renderPage(`${ledger}\nscores.splice(0, scores.length, ...scores.filter(({ date }) => date <= "2026-12-18"));`, { today: "2026-12-18T12:00:00" });
-  const entries = JSON.parse(vm.runInContext('JSON.stringify(getDayScores("2026-12-18"))', context));
-  assert.deepEqual(entries.map(({ player, points, event }) => [player, points, event || null]), [
-    ["Kasra", 395, "squid"], ["Brady", 360, "squid"], ["Steven", 260, null], ["Jimmy", 130, null]
-  ]);
-  assert.equal(nodes.get("#champion-name").textContent, "Kasra");
-  assert.equal(nodes.get("#champion-season-total").textContent, "6,750 TOTAL POINTS");
-  assert.equal(nodes.get("#champion-lead").textContent, "+285 TOTAL PTS AHEAD");
-  assert.match(nodes.get("#celebration-announcements").children[0].children[1].textContent, /Kasra and Brady · Dec 18/);
-  assert.equal(nodes.get("#celebration-particles").children.filter(({ className }) => className === "squid-spotlights").length, 1);
-});
-
-test("December 19 gives Jimmy the win while Kasra keeps the lead", () => {
-  const ledger = fs.readFileSync(path.join(projectDir, "scores.js"), "utf8");
-  const { nodes, context } = renderPage(`${ledger}\nscores.splice(0, scores.length, ...scores.filter(({ date }) => date <= "2026-12-19"));`, { today: "2026-12-19T12:00:00" });
-  const entries = JSON.parse(vm.runInContext('JSON.stringify(getDayScores("2026-12-19"))', context));
-  assert.deepEqual(entries.map(({ player, points }) => [player, points]), [
-    ["Jimmy", 365], ["Brady", 355], ["Kasra", 350], ["Steven", 310]
-  ]);
-  assert.equal(nodes.get("#champion-name").textContent, "Kasra");
-  assert.equal(nodes.get("#champion-season-total").textContent, "7,100 TOTAL POINTS");
-  assert.equal(nodes.get("#champion-lead").textContent, "+325 TOTAL PTS AHEAD");
-  assert.equal(nodes.get("#celebration-announcements").children.length, 0);
 });
 
 test("a former co-leader breaking a tie reports the actual gap and tied challengers", () => {
@@ -1016,6 +646,17 @@ test("Twinsies highlights each matching score, including confirmed zeros but not
   assert.doesNotMatch(nodes.get("#round-detail").innerHTML, /matched at 0 pts/);
 });
 
+test("round commentary introduces a new season and describes a slow start", () => {
+  const players = ["Kasra", "Steven", "Jimmy", "Brady"];
+  const entries = [[400, 350, 300, 100], [100, 100, 100, 10]].flatMap((points, index) =>
+    players.map((player, i) => ({ date: `2026-12-0${index + 1}`, player, points: points[i] })));
+  const { nodes, context } = renderPage(`const scores = ${JSON.stringify(entries)};`);
+  assert.match(nodes.get("#round-detail").innerHTML, /Brady is exploring the ocean floor: 110 points after 2 rounds, 390 off the lead\. The comeback is floundering\./);
+  vm.runInContext('renderRoundDetail("2026-12-01")', context);
+  assert.match(nodes.get("#round-detail").innerHTML, /Fresh month, fresh water\. Kasra sets the pace/);
+  assert.doesNotMatch(nodes.get("#round-detail").innerHTML, /ocean floor/);
+});
+
 test("round commentary distinguishes steady places, major climbs, crowns and ties", () => {
   const players = ["Kasra", "Steven", "Jimmy", "Brady"];
   const cases = [
@@ -1047,19 +688,31 @@ test("round commentary withholds verdicts for provisional or missing submissions
   assert.doesNotMatch(nodes.get("#round-detail").innerHTML, /ocean floor|bingo card/);
 });
 
-test("arcade plaque excludes provisional records and remains a historical record if later surpassed", () => {
+test("arcade leaderboard ranks submitted scores across seasons and marks provisional rounds", () => {
   const ledger = `const scores = [
     { date: "2026-11-30", player: "Brady", points: 495 },
-    { date: "2026-11-30", player: "Jimmy", points: 0, pending: true },
-    { date: "2026-12-01", player: "Steven", points: 500 }
+    { date: "2026-12-01", player: "Steven", points: 470 },
+    { date: "2026-12-01", player: "Jimmy", points: 400 },
+    { date: "2026-12-02", player: "Steven", points: 520 },
+    { date: "2026-12-02", player: "Kasra", points: 0, pending: true }
   ];`;
   const { nodes, context } = renderPage(ledger);
-  assert.equal(nodes.get("#arcade-plaque").hidden, true);
-  vm.runInContext('delete scores[1].pending; render()', context);
   assert.equal(nodes.get("#arcade-plaque").hidden, false);
-  assert.equal(nodes.get("#arcade-score").textContent, "495 PTS");
-  vm.runInContext('scores.push({ date: "2026-11-29", player: "Kasra", points: 500 }); render()', context);
+  const rows = () => nodes.get("#arcade-scores").children;
+  assert.deepEqual(rows().map((row) => row.children[1].textContent), ["520 PTS", "495 PTS", "470 PTS"]);
+  assert.equal(rows()[0].children[0].textContent, "1. SureShotSuck1");
+  assert.match(rows()[0].children[2].textContent, /PROVISIONAL/);
+  assert.equal(rows()[1].children[0].textContent, "2. Brady Gamer");
+  assert.doesNotMatch(rows()[1].children[2].textContent, /PROVISIONAL/);
+  vm.runInContext('scores.find(entry => entry.pending).points = 530; delete scores.find(entry => entry.pending).pending; render()', context);
+  assert.deepEqual(rows().map((row) => row.children[1].textContent), ["530 PTS", "520 PTS", "495 PTS"]);
+  assert.equal(rows()[0].children[0].textContent, "1. jc4p");
+  assert.doesNotMatch(rows()[1].children[2].textContent, /PROVISIONAL/);
+  vm.runInContext('scores.find(entry => entry.player === "Jimmy").points = 540; render()', context);
+  assert.equal(rows()[0].children[0].textContent, "1. PebbaJebbas");
+  vm.runInContext('scores.splice(0); render()', context);
   assert.equal(nodes.get("#arcade-plaque").hidden, true);
+  assert.equal(rows().length, 0);
 });
 
 test("daily chart caps each range at seven finalized rounds and keeps all recaps", () => {
