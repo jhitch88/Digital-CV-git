@@ -216,25 +216,68 @@ function updateWeatherUI(weatherData, locationName) {
     }, 1000);
 }
 
-// Fetch weather data from OpenWeatherMap API
+function updateHourlyForecast(hourly, currentTime, timezone) {
+    const content = document.querySelector('.hourly-content');
+    const unavailable = () => {
+        console.error('Hourly forecast data is unavailable or invalid');
+        content.textContent = 'Hourly forecast unavailable.';
+    };
+
+    if (!hourly || !Array.isArray(hourly.time) || !Array.isArray(hourly.temperature_2m) ||
+        !Number.isFinite(currentTime) || !timezone) {
+        unavailable();
+        return;
+    }
+
+    const upcoming = hourly.time
+        .map((time, index) => ({ time, temperature: hourly.temperature_2m[index] }))
+        .filter(entry => Number.isFinite(entry.time) && entry.time > currentTime)
+        .slice(0, 5);
+
+    if (upcoming.length < 5 || upcoming.some(entry => !Number.isFinite(entry.temperature))) {
+        unavailable();
+        return;
+    }
+
+    let timeFormatter;
+    try {
+        timeFormatter = new Intl.DateTimeFormat(undefined, { hour: 'numeric', timeZone: timezone });
+    } catch (error) {
+        console.error('Unable to format hourly forecast times:', error);
+        content.textContent = 'Hourly forecast unavailable.';
+        return;
+    }
+
+    const list = document.createElement('ul');
+    list.className = 'hourly-list';
+    upcoming.forEach(entry => {
+        const item = document.createElement('li');
+        const time = document.createElement('time');
+        const date = new Date(entry.time * 1000);
+        time.dateTime = date.toISOString();
+        time.textContent = timeFormatter.format(date);
+        const temperature = document.createElement('span');
+        temperature.textContent = `${convertCelsiusToFahrenheit(entry.temperature)}${degreeSymbol}F`;
+        item.append(time, temperature);
+        list.appendChild(item);
+    });
+    content.replaceChildren(list);
+}
+
+// Fetch weather data from Open-Meteo
 async function getWeatherData(latitude, longitude) {
     try {
         latitude = latitude || 40.7484; // Default latitude for New York City
         longitude = longitude || -73.9857; // Default longitude for New York City
         
-        // Updated API call to include hourly precipitation data
-        const response = await axios.get(`https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&current_weather=true&hourly=precipitation&timezone=auto`);
+        const response = await axios.get(`https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&current_weather=true&hourly=precipitation,temperature_2m&timezone=auto&timeformat=unixtime&forecast_days=2`);
         
         const weatherData = response.data.current_weather;
         
         // Get current hour's precipitation data
-        const now = new Date();
-        const currentHour = now.getHours();
-        const currentDate = now.toISOString().split('T')[0]; // Get YYYY-MM-DD format
-        
-        // Find index for current hour in the hourly data
+        // Unix timestamps keep the comparison correct across time zones and midnight.
         const hourlyTimeIndex = response.data.hourly.time.findIndex(time => 
-            time.includes(`${currentDate}T${currentHour.toString().padStart(2, '0')}:00`));
+            time <= weatherData.time && weatherData.time < time + 3600);
         
         // Get precipitation for current hour if available
         let precipitation = 0;
@@ -251,10 +294,12 @@ async function getWeatherData(latitude, longitude) {
         
         // Update UI with weather data
         updateWeatherUI(weatherData, locationName);
+        updateHourlyForecast(response.data.hourly, weatherData.time, response.data.timezone);
         
     } catch (error) {
         console.error("Error fetching weather data:", error);
         document.querySelector('.location').textContent = "Error loading weather data";
+        document.querySelector('.hourly-content').textContent = 'Hourly forecast unavailable.';
     }
 }
 

@@ -13,6 +13,7 @@
             <div class="clouds"></div>
         </div>
         <div class="weather-info">
+            <div class="time">--</div>
             <h1 class="location">Loading location...</h1>
             <div class="temperature-container">
                 <span class="temperature">--</span>
@@ -29,8 +30,11 @@
                     </div>
                 </div>
                 <div class="weather-condition">--</div>
-                <div class="time">--</div>
             </div>
+            <section class="hourly-forecast" aria-labelledby="hourly-heading">
+                <h2 id="hourly-heading">Next 5 hours</h2>
+                <div class="hourly-content" aria-live="polite">Loading forecast...</div>
+            </section>
         </div>
     </div>
     <script src="https://unpkg.com/axios@1.6.7/dist/axios.min.js"></script>
