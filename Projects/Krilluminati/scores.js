@@ -246,5 +246,9 @@ const scores = [
   { date: "2026-12-20", player: "Brady", points: 325 },
   { date: "2026-12-20", player: "Steven", points: 520 },
   { date: "2026-12-20", player: "Jimmy", points: 355 },
-  { date: "2026-12-20", player: "Kasra", points: 380 }
+  { date: "2026-12-20", player: "Kasra", points: 380 },
+  { date: "2026-12-21", player: "Jimmy", points: 300 },
+  { date: "2026-12-21", player: "Steven", points: 415, event: "squid" },
+  { date: "2026-12-21", player: "Kasra", points: 220 },
+  { date: "2026-12-21", player: "Brady", points: 425 }
 ];
